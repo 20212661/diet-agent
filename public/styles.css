@@ -61,3 +61,14 @@ button,input,textarea{font-family:inherit}
 .tonight-safety{margin:12px 0 0;color:#6c766b;font-size:12px}
 .tonight-empty{margin:18px 0 10px;font-size:13px;line-height:1.7}
 @media(max-width:620px){.tonight-panel{padding:16px}.tonight-row{grid-template-columns:1fr;gap:4px}.tonight-label{padding-top:0}.tonight-dishes{grid-template-columns:1fr}}
+.tonight-hint{color:#6c766b;font-size:12px}
+.tonight-schedule,.tonight-plan ol{display:grid;gap:4px;margin:8px 0;padding:0;list-style:none;color:#3f4a3f;font-size:12px;line-height:1.6}
+.tonight-schedule li,.tonight-plan li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px}
+.tonight-schedule time,.tonight-plan time{font-weight:700;font-variant-numeric:tabular-nums}
+.tonight-panel .primary-button{min-height:32px;font-size:12px}
+.tonight-panel .tonight-go .primary-button{min-height:40px;font-size:14px}
+.tonight-plan{margin:0 0 16px;padding:14px;border:1px solid #c9d9c3;border-radius:9px;background:#f1f6ee}
+.tonight-plan h3{margin:0;font-size:15px}
+.tonight-plan p{margin:6px 0 10px;color:#6c766b;font-size:12px}
+.tonight-plan .past{color:#6c766b;text-decoration:line-through}
+.tonight-plan .next strong{margin-left:8px;color:var(--green-dark)}

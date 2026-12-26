@@ -9,8 +9,7 @@ export function nextUpdatedAt(previous?: string): string {
   return new Date(Math.max(Date.now(), Number.isFinite(previousTime) ? previousTime + 1 : 0)).toISOString();
 }
 
-export function todayDate(): string {
-  const d = new Date();
+export function todayDate(d = new Date()): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");

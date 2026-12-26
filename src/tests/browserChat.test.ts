@@ -85,6 +85,7 @@ describe("浏览器聊天恢复生命周期", () => {
       "planAgentViews",
       "chatController",
       "planDialog",
+      "dinnerReminder",
       "tonightView",
       "app",
     ].map((name) =>
