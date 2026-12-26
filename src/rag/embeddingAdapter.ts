@@ -26,6 +26,9 @@ export interface EmbeddingResult {
   provider: EmbeddingProvider;
 }
 
+/** 单次 embedding 请求超时；要短于工具 20 秒上限，连接挂死时才来得及退回关键词通道。 */
+const EMBED_TIMEOUT_MS = 10_000;
+
 const PROVIDER_DEFAULTS: Record<EmbeddingProvider, { model: string; baseUrl: string; dim: number }> = {
   openai: {
     model: "text-embedding-3-small",
@@ -103,6 +106,7 @@ export async function embed(text: string, config: EmbeddingConfig): Promise<Embe
       Authorization: `Bearer ${config.apiKey}`,
     },
     body: JSON.stringify({ model: config.model, input: text }),
+    signal: AbortSignal.timeout(EMBED_TIMEOUT_MS),
   });
 
   if (!resp.ok) {

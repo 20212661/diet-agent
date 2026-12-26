@@ -207,6 +207,8 @@ describe("Web 中间件与辅助函数", () => {
     expect(isApiWriteRoute("PATCH", "/api/inventory/items/item-1")).toBe(true);
     expect(isApiWriteRoute("POST", "/api/weekly-plan/2026-09-21/day/2026-09-21/replace")).toBe(true);
     expect(isApiWriteRoute("DELETE", "/api/meals/meal-1")).toBe(true);
+    expect(isApiWriteRoute("POST", "/api/recipes/import")).toBe(true);
+    expect(isApiWriteRoute("POST", "/api/household/members")).toBe(true);
     expect(isApiWriteRoute("GET", "/api/dashboard")).toBe(false);
 
     const mockResponse = () => ({
@@ -220,6 +222,10 @@ describe("Web 中间件与辅助函数", () => {
     const badOriginRes = mockResponse();
     expect(verifySecurity({ method: "POST", headers: { host: "127.0.0.1:4173", origin: "http://evil.com", "content-type": "application/json" } } as never, badOriginRes as never, 4173, new URL("http://127.0.0.1:4173/api/profile"))).toBe(false);
     expect(badOriginRes.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+
+    const crossSiteDelete = mockResponse();
+    expect(verifySecurity({ method: "DELETE", headers: { host: "127.0.0.1:4173", origin: "http://evil.com" } } as never, crossSiteDelete as never, 4173, new URL("http://127.0.0.1:4173/api/household/members/m_1"))).toBe(false);
+    expect(crossSiteDelete.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
 
     const badContentTypeRes = mockResponse();
     expect(verifySecurity({ method: "POST", headers: { host: "127.0.0.1:4173", origin: "http://127.0.0.1:4173", "content-type": "text/plain" } } as never, badContentTypeRes as never, 4173, new URL("http://127.0.0.1:4173/api/profile"))).toBe(false);

@@ -1,5 +1,6 @@
 import * as store from "../store/index.js";
 import { sendDietAgentMessage } from "../agent/createDietAgent.js";
+import { WRITE_TOOLS } from "../agent/toolOutcomes.js";
 import { TurnLimitError } from "../agent/turnGuard.js";
 import { claimChatOperation, finishChatOperation, unresolvedChatEvent, type ChatOperationState, type ChatTerminalEvent } from "./chatOperationStore.js";
 
@@ -12,11 +13,6 @@ export function createChatOperationHandler(userId: string, sendMessage = sendDie
     promise: Promise<void>;
   }
   const chatOperations = new Map<string, ChatOperation>();
-  const WRITE_TOOL_NAMES = new Set([
-    "log_meal", "edit_meal_log", "undo_meal_log", "update_user_profile", "update_kitchen_profile",
-    "update_ingredient_inventory", "mark_ingredient_used", "generate_meal_plan", "generate_weekly_plan",
-    "log_cooking_feedback", "generate_cooking_plan",
-  ]);
   return async function streamChatOperation(
     operationId: string,
     message: string,
@@ -74,7 +70,7 @@ export function createChatOperationHandler(userId: string, sendMessage = sendDie
           operationId,
           onTextDelta: (text) => emit({ type: "text", text }),
           onToolStatus: (tool) => {
-            if (tool.phase === "pending" && WRITE_TOOL_NAMES.has(tool.toolName)) next.writePossible = true;
+            if (tool.phase === "pending" && WRITE_TOOLS.has(tool.toolName)) next.writePossible = true;
             emit({ type: "tool", ...tool });
           },
         });

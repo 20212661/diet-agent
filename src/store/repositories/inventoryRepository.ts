@@ -1,4 +1,5 @@
 import { isAvailable, isExpired, type IngredientInventory, type IngredientItem } from "../../types/diet.js";
+import { ingredientMatched } from "../../recipes/recipeMatcher.js";
 import { getDatabase } from "../database.js";
 import { generateId, nowISO, parseJsonArray, stringifyJson, todayDate } from "../shared.js";
 
@@ -230,7 +231,8 @@ export function updateIngredientStatus(
     if (exact.length > 1) return null;
     const fuzzy = items.filter((item) => {
       const name = normalizeName(item.name);
-      return name.includes(target) || target.includes(name);
+      // 子串之外再过一遍食材匹配规则："葱"不能标记"洋葱"，"番茄"不能标记"番茄酱"
+      return (name.includes(target) || target.includes(name)) && ingredientMatched(itemName, [item.name]);
     });
     return fuzzy.length === 1 ? fuzzy[0] : null;
   };

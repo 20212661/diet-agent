@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  INGREDIENT_DEFINITIONS,
   deriveRecipeIngredientMetadata,
   normalizeIngredientId,
   resolveAllergenIds,
@@ -152,6 +153,31 @@ describe("菜谱 Schema 与过敏原元数据", () => {
     });
     expect(outcome.matches.map((match) => match.recipe.name)).not.toContain("鸡精炒青菜");
     expect(outcome.blockingReasons.join()).toContain("鸡精");
+  });
+
+  it("过敏写成“海鲜”类总称时展开为鱼+甲壳类，且不被“海鲜酱”带偏", () => {
+    // 修复前："海鲜过敏"解析为空集，全库 187 道（含 49 道鱼虾贝）都判为 clear
+    for (const allergy of ["海鲜", "海鲜过敏", "对海鲜过敏", "海产品", "水产", "河鲜"]) {
+      expect(resolveAllergenIds([allergy]), allergy).toEqual(["fish", "shellfish"]);
+      for (const food of ["虾仁", "鲈鱼", "花蛤"]) {
+        expect(assessFoodSafety([food], { allergies: [allergy] }).status, `${allergy}/${food}`).toBe("conflict");
+      }
+      expect(assessFoodSafety(["面条", "豆腐"], { allergies: [allergy] }).status, allergy).toBe("clear");
+    }
+    expect(resolveAllergenIds(["海鲜、花生过敏"])).toEqual(["fish", "peanut", "shellfish"]);
+    // 类别词只在用户侧生效，食材侧口径不变
+    expect(resolveAllergenIds(["海鲜酱"], "ingredient")).not.toEqual(expect.arrayContaining(["fish"]));
+  });
+
+  it("含小麦的条目一律带麸质（确定与可能含同规则）", () => {
+    for (const definition of INGREDIENT_DEFINITIONS) {
+      const name = definition.aliases[0]!;
+      const sure = resolveAllergenIds([name], "ingredient");
+      const possible = resolvePossibleAllergenIds([name], "ingredient");
+      if (sure.includes("wheat")) expect(sure, name).toContain("gluten");
+      if (possible.includes("wheat")) expect(possible, name).toContain("gluten");
+    }
+    expect(assessFoodSafety(["牛肉酱"], { allergies: ["gluten"] }).status).toBe("conflict");
   });
 
   it("忌口类别词精确相等时按词表展开（海鲜/乳制品/豆制品/坚果/面食）", () => {
