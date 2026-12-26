@@ -1,4 +1,5 @@
 import { clock, createDinnerReminder, dinnerEvents } from "./dinnerReminder.js";
+import { fetchStockUse, readStockUse, stockUseForm } from "./stockUse.js";
 import { esc, list } from "./viewFormatters.js";
 
 const COMMON_INGREDIENTS = [
@@ -19,6 +20,10 @@ export function createTonightController({ root, getData, refreshData, getPending
   let result = null;
   let seen = [];
   let openId = null;
+  /** 正在确认库存的菜：{ dishId, preview }。 */
+  let settling = null;
+  /** 刚记下的一顿，留着给撤销用。 */
+  let cooked = null;
   let busy = false;
   let requestVersion = 0;
   const reminder = createDinnerReminder({ root, toast });
@@ -32,6 +37,8 @@ export function createTonightController({ root, getData, refreshData, getPending
     result = null;
     seen = [];
     openId = null;
+    settling = null;
+    cooked = null;
     requestVersion += 1;
     reminder.bind(userId);
   }
@@ -68,12 +75,18 @@ export function createTonightController({ root, getData, refreshData, getPending
       <ol class="tonight-schedule">${dinnerEvents(dish).map((event) => `<li><time>${esc(clock(event.at))}</time><span>${esc(event.label)}</span></li>`).join("")}</ol>
       ${facts.map((fact) => `<p>${esc(fact)}</p>`).join("")}
       <div class="tonight-actions"><button type="button" class="${index === 0 ? "primary-button" : "secondary-button"}" data-tonight-plan="${esc(dish.id)}">定这道，到点提醒我</button><button type="button" class="secondary-button" data-tonight-open="${esc(dish.id)}" aria-expanded="${open}">${open ? "收起做法" : "看做法"}</button>${toBuy.length ? `<button type="button" class="secondary-button" data-tonight-buy="${esc(dish.id)}">缺的加入采购清单</button>` : listed.length ? `<button type="button" class="secondary-button" data-page="inventory">去采购</button>` : ""}<button type="button" class="secondary-button" data-tonight-done="${esc(dish.id)}">做完了，记一笔</button></div>
+      ${settling?.dishId === dish.id ? stockUseForm(settling.preview, "记录晚餐并更新库存") : ""}
       ${open ? `<div class="tonight-method"><p>食材：${esc(dish.ingredients.join("、"))}</p><ol>${dish.steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol></div>` : ""}
     </article>`;
   }
 
+  function cookedMarkup() {
+    if (!cooked) return "";
+    return `<div class="tonight-cooked"><p>已记录晚餐：${esc(cooked.name)}。接下来几天不会再推荐它。</p>${cooked.summary.length ? `<p>库存已更新：${esc(cooked.summary.join("；"))}</p>` : ""}<button type="button" class="secondary-button" data-tonight-undo>撤销这次记录</button></div>`;
+  }
+
   function resultMarkup() {
-    if (!result) return "";
+    if (!result) return cookedMarkup();
     const safety = result.avoided.length
       ? `<p class="tonight-safety">已避开：${esc(result.avoided.join("、"))}。包装食品请再看一眼配料表。</p>`
       : `<p class="tonight-safety">还没有填写过敏或忌口，推荐不会避开任何食材。<button type="button" class="text-button" data-page="profile">去填写</button></p>`;
@@ -107,6 +120,8 @@ export function createTonightController({ root, getData, refreshData, getPending
     if (version !== requestVersion || getData()?.userId !== userId) return;
     if (!response.ok) throw new Error(body.error || "推荐失败，请重试。");
     result = body;
+    settling = null;
+    cooked = null;
     openId = null;
     seen = [...seen, ...body.dishes.map((dish) => dish.id)];
     if (body.dishes.length) try { localStorage.setItem(`diet-agent:onboarding:first-dinner:${userId}`, "true"); } catch {}
@@ -118,7 +133,7 @@ export function createTonightController({ root, getData, refreshData, getPending
     const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "X-Diet-User-Id": encodeURIComponent(pending.userId) }, body: JSON.stringify({ ...pending.payload, operationId: pending.operationId }) });
     const body = await response.json();
     localStorage.removeItem(pending.key);
-    if (!response.ok) throw new Error(body.error || "保存失败，请重试。");
+    if (!response.ok) throw Object.assign(new Error(body.error || "保存失败，请重试。"), { status: response.status });
     return body;
   }
 
@@ -132,12 +147,39 @@ export function createTonightController({ root, getData, refreshData, getPending
     await refreshData();
   }
 
-  async function recordMeal(dish) {
-    await write("/api/meals", { date: getData().date, mealType: "dinner", foods: [{ name: dish.name, amount: "1份" }], note: "来自今晚吃什么" });
+  /** 有用到的库存就先让用户核对，没有就直接记。 */
+  async function finishDish(dish) {
+    const userId = getData().userId;
+    const preview = await fetchStockUse([dish.id], getData().date);
+    if (getData()?.userId !== userId || !result?.dishes.includes(dish)) return;
+    if (!preview.items.length) { await recordMeal(dish, preview, []); return; }
+    settling = { dishId: dish.id, preview };
+    rerenderResult();
+    root.querySelector("[data-stock-use]")?.scrollIntoView({ block: "nearest" });
+  }
+
+  async function recordMeal(dish, preview, items) {
+    try {
+      const saved = await write("/api/cooked", { recipeId: dish.id, date: getData().date, inventoryUpdatedAt: preview.inventoryUpdatedAt, items });
+      cooked = { id: saved.id, name: dish.name, summary: saved.summary };
+    } catch (error) {
+      // 库存在别处改过：换成最新的再让用户核对
+      if (error.status === 409) { settling = null; await refreshData(); await finishDish(dish); }
+      throw error;
+    }
     result = null;
+    settling = null;
     reminder.cancel();
-    toast(`已记录晚餐：${dish.name}。接下来几天不会再推荐它。`);
+    toast(`已记录晚餐：${dish.name}`);
     await refreshData();
+  }
+
+  async function undoCooked() {
+    const { skipped } = await write(`/api/cooked/${encodeURIComponent(cooked.id)}/undo`, {});
+    cooked = null;
+    toast(skipped.length ? `已撤销。${skipped.join("、")}后来又改过，请到库存页核对。` : "已撤销，库存和晚餐记录都恢复了。");
+    await refreshData();
+    rerenderResult();
   }
 
   async function run(action, button) {
@@ -149,6 +191,14 @@ export function createTonightController({ root, getData, refreshData, getPending
   }
 
   root.addEventListener("submit", (event) => {
+    if (event.target.matches("[data-stock-use]") && settling) {
+      event.preventDefault();
+      const { dishId, preview } = settling;
+      const dish = result?.dishes.find((entry) => entry.id === dishId);
+      const items = readStockUse(event.target);
+      if (dish) run(() => recordMeal(dish, preview, items), event.target.querySelector("button[type=submit]"));
+      return;
+    }
     if (!event.target.matches("[data-tonight-add]")) return;
     event.preventDefault();
     const names = String(new FormData(event.target).get("extra") ?? "").split(/[,，、\s]+/).filter(Boolean);
@@ -184,7 +234,9 @@ export function createTonightController({ root, getData, refreshData, getPending
       rerenderResult();
       root.querySelector(`[data-tonight-open="${CSS.escape(tonightOpen)}"]`)?.focus();
     } else if (tonightBuy !== undefined && dish(tonightBuy)) run(() => addMissing(dish(tonightBuy)), button);
-    else if (tonightDone !== undefined && dish(tonightDone)) run(() => recordMeal(dish(tonightDone)), button);
+    else if (tonightDone !== undefined && dish(tonightDone)) run(() => finishDish(dish(tonightDone)), button);
+    else if (button.matches("[data-stock-cancel]") && settling) { settling = null; rerenderResult(); }
+    else if (button.matches("[data-tonight-undo]") && cooked) run(undoCooked, button);
   });
 
   return { render };

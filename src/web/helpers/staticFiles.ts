@@ -20,6 +20,7 @@ export const staticFiles: Record<string, { file: string; type: string }> = {
   "/recipeImportView.js": { file: "recipeImportView.js", type: "text/javascript; charset=utf-8" },
   "/planAgentViews.js": { file: "planAgentViews.js", type: "text/javascript; charset=utf-8" },
   "/dinnerReminder.js": { file: "dinnerReminder.js", type: "text/javascript; charset=utf-8" },
+  "/stockUse.js": { file: "stockUse.js", type: "text/javascript; charset=utf-8" },
   "/tonightView.js": { file: "tonightView.js", type: "text/javascript; charset=utf-8" },
 };
 

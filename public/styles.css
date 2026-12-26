@@ -72,3 +72,11 @@ button,input,textarea{font-family:inherit}
 .tonight-plan p{margin:6px 0 10px;color:#6c766b;font-size:12px}
 .tonight-plan .past{color:#6c766b;text-decoration:line-through}
 .tonight-plan .next strong{margin-left:8px;color:var(--green-dark)}
+.stock-use{margin-top:12px;padding:14px;border:1px solid #c9d9c3;border-radius:9px;background:#fff}
+.stock-use h4{margin:0;font-size:14px}
+.stock-use p{margin:4px 0 10px;color:#6c766b;font-size:12px}
+.stock-use-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.stock-use-row input,.stock-use-row select{min-height:32px;padding:5px 8px;border:1px solid #dbe2d6;border-radius:7px;background:#fff;font-size:13px}
+.stock-use-amount input{width:76px}
+.tonight-cooked{margin-top:18px;padding:14px;border:1px solid #c9d9c3;border-radius:9px;background:#f1f6ee;font-size:13px;line-height:1.7}
+.tonight-cooked p{margin:0 0 6px}

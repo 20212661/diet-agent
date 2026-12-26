@@ -10,6 +10,7 @@ export { getKitchenProfile, upsertKitchenProfile } from "./repositories/kitchenP
 export {
   addIngredientInventoryItem,
   getIngredientInventory,
+  receivedItem,
   replaceIngredientInventoryIfCurrent,
   updateIngredientInventoryItem,
   updateIngredientStatus,

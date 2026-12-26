@@ -49,11 +49,21 @@ function mergeItems(base: IngredientItem, patch: IngredientItem): IngredientItem
   return result;
 }
 
+const isFinished = (item: IngredientItem): boolean => item.status === "used" || item.status === "expired" || item.status === "discarded";
+
+/** 待采购的食材买到了：记下日期，并作为独立一批，不与已有的同名库存合并。 */
+export function receivedItem(item: IngredientItem): IngredientItem {
+  return ensureItemDefaults({ ...item, status: "available", purchasedAt: todayDate(), purchaseBatchId: item.purchaseBatchId ?? generateId("list") });
+}
+
 function dedupeIngredients(items: IngredientItem[]): IngredientItem[] {
   const unique = new Map<string, IngredientItem>();
   for (const item of items) {
     const key = item.purchaseBatchId ? `batch:${item.id}` : `${item.name}|${item.storage || "unknown"}`;
-    unique.set(key, unique.has(key) ? mergeItems(unique.get(key)!, item) : item);
+    const known = unique.get(key);
+    // 用完、丢弃的旧记录不能并进新买的，否则会带上旧的数量和到期日
+    const replacesFinished = known !== undefined && isFinished(known) && !isFinished(item);
+    unique.set(key, known && !replacesFinished ? mergeItems(known, item) : item);
   }
   return [...unique.values()];
 }
@@ -191,6 +201,7 @@ export function updateIngredientInventoryItem(
       else delete updated.expiresAt;
     }
     if (patch.status !== undefined) updated.status = patch.status;
+    if (previous.status === "planned" && updated.status === "available") Object.assign(updated, receivedItem(updated));
     updated.expiresSoon = computeExpiresSoon(updated);
     updated.isExpired = isExpired(updated);
     updated.isAvailable = isAvailable(updated);
