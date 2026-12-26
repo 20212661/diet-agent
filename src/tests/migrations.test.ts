@@ -335,6 +335,20 @@ describe("SQLite 版本化迁移", { timeout: 15_000 }, () => {
     db.close();
   });
 
+  it("v28 存量菜谱重算水产类过敏原标签", () => {
+    const db = new Database(":memory:");
+    runMigrations(db, ":memory:");
+    db.pragma("user_version = 27");
+    db.prepare(`INSERT INTO recipe_book (id, name, mode, ingredients_json, optional_ingredients_json, cookware_json,
+      active_minutes, total_minutes, steps_json, ingredient_ids_json, allergen_tags_json, updated_at)
+      VALUES ('r_fish', '清蒸鳜鱼', 'quick', '["鳜鱼"]', '[]', '[]', 10, 20, '[]', '[]', '[]', 'x')`).run();
+
+    expect(runMigrations(db, ":memory:")).toMatchObject({ from: 27, to: CURRENT_SCHEMA_VERSION });
+    const row = db.prepare("SELECT allergen_tags_json FROM recipe_book WHERE id = 'r_fish'").get() as { allergen_tags_json: string };
+    expect(JSON.parse(row.allergen_tags_json)).toEqual(["fish"]);
+    db.close();
+  });
+
   it("拒绝打开比应用更新的数据库", () => {
     const db = new Database(":memory:");
     db.pragma(`user_version = ${CURRENT_SCHEMA_VERSION + 1}`);

@@ -25,7 +25,7 @@ export const BASE_INGREDIENT_DEFINITIONS: readonly IngredientDefinition[] = [
   { id: "allergen_egg", aliases: ["蛋类", "鸡蛋过敏"], allergens: ["egg"] },
   { id: "peanut", aliases: ["花生", "花生碎"], allergens: ["peanut"] },
   { id: "tree_nut", aliases: ["核桃", "杏仁", "腰果", "榛子"], allergens: ["tree_nut"] },
-  { id: "egg", aliases: ["鸡蛋", "蛋液", "沙拉酱", "蛋丝", "皮蛋", "蛋", "蛋清", "蛋黄"], allergens: ["egg"] },
+  { id: "egg", aliases: ["鸡蛋", "蛋液", "沙拉酱", "蛋丝", "皮蛋", "蛋", "蛋清", "蛋黄", "鸭蛋", "鹅蛋", "鹌鹑蛋", "咸蛋", "松花蛋", "蛋饺", "蛋糕", "蛋挞", "蛋卷"], allergens: ["egg"] },
   { id: "milk", aliases: ["牛奶", "乳制品", "奶油", "黄油", "芝士", "奶酪"], allergens: ["milk"] },
   { id: "tofu", aliases: ["内酯豆腐", "豆腐"], allergens: ["soy"] },
   { id: "fermented_tofu", aliases: ["红腐乳", "腐乳"], allergens: ["soy"] },
@@ -278,6 +278,25 @@ const USER_ALLERGY_CATEGORIES: ReadonlyArray<{ terms: readonly string[]; allerge
   { terms: ["海鲜", "海产", "水产", "河鲜", "seafood"], allergens: ["fish", "shellfish"] },
 ];
 
+/**
+ * 水产类字规则。鱼、虾等只有单字别名，食材侧又禁止单字子串，"鳜鱼""海虾"
+ * 因此得不到过敏原；而 normalizeIngredientId 允许单字子串，把它们归为已知食材，
+ * 连"未知食材需确认"的兜底也绕过了。这里按类字补判，先剔除同字不同物的词。
+ */
+const AQUATIC_LOOKALIKES = /鱼香|鱼腥草|甲鱼|鲍鱼菇|蟹味菇|虾夷葱|螺丝|螺旋|螺纹/g;
+const AQUATIC_CLASS_RULES: ReadonlyArray<{ pattern: RegExp; allergens?: readonly AllergenId[]; possibleAllergens?: readonly AllergenId[] }> = [
+  // 鱿鱼、墨鱼等名字带"鱼"但属软体动物，由下一条判为 shellfish。
+  { pattern: /(?<![鱿墨章鲍爪])鱼|鳝|鳗|蟹棒|蟹柳|蟹肉棒/, allergens: ["fish"] },
+  { pattern: /虾|蟹|蚝|蛤|蚬|蛏|螺|牡蛎|鱿|墨鱼|章鱼|爪鱼|鲍鱼|扇贝|干贝|贻贝|瑶柱|海米/, allergens: ["shellfish"] },
+  // 棘皮/腔肠动物没有对应的过敏原分类，按"可能含"处理：需确认，不进推荐。
+  { pattern: /海参|海胆|海蜇/, possibleAllergens: ["shellfish"] },
+];
+
+function matchedAquaticRules(normalized: string) {
+  const text = normalized.replace(AQUATIC_LOOKALIKES, "");
+  return AQUATIC_CLASS_RULES.filter(({ pattern }) => pattern.test(text));
+}
+
 /** 用户描述是否命中某条目的别名。含类别词时含义已明确，不再走反向子串。 */
 function aliasMatches(normalized: string, alias: string, mode: AllergenMatchMode, hasCategory: boolean): boolean {
   if (normalized === alias) return true;
@@ -329,6 +348,7 @@ function resolveAllergenIdsForName(name: string, mode: AllergenMatchMode): Aller
     const normalized = normalizedText(name);
     const categories = userCategories(normalized, mode);
     for (const category of categories) addAllergens(allergens, category.allergens);
+    for (const rule of matchedAquaticRules(normalized)) addAllergens(allergens, rule.allergens);
     for (const { alias, definition } of aliasEntries) {
       if (aliasMatches(normalized, alias, mode, categories.length > 0)) addAllergens(allergens, definition.allergens);
     }
@@ -352,6 +372,7 @@ export function resolvePossibleAllergenIds(
       const possible = new Set<AllergenId>();
       const normalized = normalizedText(name);
       const hasCategory = userCategories(normalized, mode).length > 0;
+      for (const rule of matchedAquaticRules(normalized)) addAllergens(possible, rule.possibleAllergens);
       for (const { alias, definition } of aliasEntries) {
         if (aliasMatches(normalized, alias, mode, hasCategory)) addAllergens(possible, definition.possibleAllergens);
       }

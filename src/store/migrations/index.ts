@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, readdirSync, statSync, unlinkSync } from "nod
 import { dirname, extname, basename, join } from "node:path";
 import { deriveRecipeIngredientMetadata, splitJoinedIngredients } from "../../recipes/ingredientTaxonomy.js";
 
-export const CURRENT_SCHEMA_VERSION = 27;
+export const CURRENT_SCHEMA_VERSION = 28;
 
 interface Migration {
   version: number;
@@ -549,6 +549,13 @@ const migrations: readonly Migration[] = [
     description: "连写食材名拆分（、/，/,，括号内不拆）+ 派生字段重算——修正整串命中夸大\"库存已有\"",
     up(db) {
       recomputeDerivedMetadataV26(db, { splitJoined: true });
+    },
+  },
+  {
+    version: 28,
+    description: "鳜鱼/海虾/鱼丸等水产类字判定 + 小麦必含麸质后，重算存量菜谱的过敏原标签",
+    up(db) {
+      recomputeDerivedMetadataV26(db);
     },
   },
 ];
