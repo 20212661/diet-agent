@@ -86,11 +86,12 @@ describe("浏览器聊天恢复生命周期", () => {
       "chatController",
       "planDialog",
       "dinnerReminder",
+      "stockUse",
       "tonightView",
       "app",
     ].map((name) =>
       readFileSync(new URL(`../../public/${name}.js`, import.meta.url), "utf8")
-        .replace(/^import .*;\r?\n/gm, "").replace(/export function/g, "function")).join("\n");
+        .replace(/^import .*;\r?\n/gm, "").replace(/export (?=(async )?function)/g, "")).join("\n");
     const app = runInNewContext(code + "\n({navigate, refreshData});", {
       document: { querySelector: node, querySelectorAll: () => [], createElement: () => node("dialog"),
         body: { append: vi.fn() }, addEventListener: vi.fn(), title: "" },

@@ -8,6 +8,7 @@ import { renderDiaryPage, mealEditorForm } from "./diaryView.js";
 import { modelStatusLabel, renderOverviewPage, renderPlanPage, renderAgentPage } from "./planAgentViews.js";
 import { createRecipeImportController } from "./recipeImportView.js";
 import { createTonightController } from "./tonightView.js";
+import { fetchStockUse, readStockUse, stockUseForm } from "./stockUse.js";
 
 const pages = [
   { id: "overview", title: "今日总览", icon: "◫", description: "今天的饮食节奏、食材和计划都在这里。" },
@@ -53,7 +54,7 @@ const { sendChat, bindRecoveryUser, getPendingWrite, statusLabel: chatStatusLabe
   modelStatusLabel, clientOperationId, useSlash, slashCommands,
 });
 
-const { openPlanDay } = createPlanDialog({ getData: () => data, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate });
+const { openPlanDay } = createPlanDialog({ getData: () => data, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate, stockUse: { fetchStockUse, readStockUse, stockUseForm } });
 const shoppingController = createShoppingController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const tonightController = createTonightController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const recipeImportController = createRecipeImportController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
@@ -394,6 +395,25 @@ async function saveEditorForm(form) {
   }
 }
 
+async function markItemBought(button) {
+  button.disabled = true;
+  const endpoint = `/api/inventory/items/${encodeURIComponent(button.dataset.boughtItem)}`;
+  const pending = getPendingWrite(endpoint, { status: "available", updatedAt: data.inventory.updatedAt });
+  try {
+    const response = await fetch(endpoint, { method: "PATCH", headers: { "Content-Type": "application/json", "X-Diet-User-Id": encodeURIComponent(pending.userId) }, body: JSON.stringify({ ...pending.payload, operationId: pending.operationId }) });
+    const result = await response.json();
+    localStorage.removeItem(pending.key);
+    if (result.inventory) data.inventory = result.inventory;
+    if (!response.ok) throw new Error(result.error || "保存失败，请重试。");
+    renderPage();
+    toast(`${result.item.name} 已放进库存。`);
+  } catch (error) {
+    button.disabled = false;
+    renderPage();
+    toast(error instanceof Error ? error.message : "保存失败，请重试。");
+  }
+}
+
 async function saveInventoryItemForm(form) {
   const fields = new FormData(form);
   const create = form.dataset.createItem === "true";
@@ -490,6 +510,8 @@ pageContent.addEventListener("click", (event) => {
   if (event.target.closest("#receipt-confirm")) confirmReceiptImport();
   const removeMemberButton = event.target.closest("[data-remove-member]");
   if (removeMemberButton) removeHouseholdMember(removeMemberButton.dataset.removeMember, removeMemberButton.dataset.removeName);
+  const boughtButton = event.target.closest("[data-bought-item]");
+  if (boughtButton) markItemBought(boughtButton);
   const editButton = event.target.closest("[data-edit-item]");
   if (editButton) {
     editingInventoryItemId = editButton.dataset.editItem;

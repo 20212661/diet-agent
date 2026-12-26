@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, readdirSync, statSync, unlinkSync } from "nod
 import { dirname, extname, basename, join } from "node:path";
 import { deriveRecipeIngredientMetadata, splitJoinedIngredients } from "../../recipes/ingredientTaxonomy.js";
 
-export const CURRENT_SCHEMA_VERSION = 28;
+export const CURRENT_SCHEMA_VERSION = 29;
 
 interface Migration {
   version: number;
@@ -556,6 +556,26 @@ const migrations: readonly Migration[] = [
     description: "鳜鱼/海虾/鱼丸等水产类字判定 + 小麦必含麸质后，重算存量菜谱的过敏原标签",
     up(db) {
       recomputeDerivedMetadataV26(db);
+    },
+  },
+  {
+    version: 29,
+    description: "做完菜更新库存：stock_uses 记录每次扣减，供撤销",
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS stock_uses (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          date TEXT NOT NULL,
+          recipe_ids_json TEXT NOT NULL,
+          plan_key TEXT,
+          meal_log_id TEXT,
+          changes_json TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          undone_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_stock_uses_user_date ON stock_uses (user_id, date);
+      `);
     },
   },
 ];

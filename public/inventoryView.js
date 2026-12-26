@@ -12,7 +12,7 @@ export function inventoryItemRows(items, updatedAt, editingInventoryItemId = nul
   if (!items.length) return emptyState("▤", "暂无食材", "可通过上方表单单独添加食材。");
   return `<div class="ingredient-tags inventory-item-list">${items.map((item) => editingInventoryItemId === item.id
     ? `<div class="inventory-item-edit">${inventoryItemForm(item, updatedAt)}</div>`
-    : `<div class="inventory-item-row"><span class="tag${item.expiresSoon ? " warn" : ""}"><strong>${esc(item.name)}</strong>${item.amount ? ` · ${esc(item.amount)}` : ""}${item.storage ? ` · ${esc(({ fridge: "冷藏", freezer: "冷冻", pantry: "储藏室", room_temp: "室温" })[item.storage] ?? item.storage)}` : ""}${item.expiresSoon ? " · 快过期" : ""}</span><button class="text-button" type="button" data-edit-item="${esc(item.id)}">编辑</button></div>`).join("")}</div>`;
+    : `<div class="inventory-item-row"><span class="tag${item.expiresSoon ? " warn" : ""}"><strong>${esc(item.name)}</strong>${item.amount ? ` · ${esc(item.amount)}` : ""}${item.storage ? ` · ${esc(({ fridge: "冷藏", freezer: "冷冻", pantry: "储藏室", room_temp: "室温" })[item.storage] ?? item.storage)}` : ""}${item.expiresSoon ? " · 快过期" : ""}</span>${item.status === "planned" ? `<button class="text-button" type="button" data-bought-item="${esc(item.id)}">买到了</button>` : ""}<button class="text-button" type="button" data-edit-item="${esc(item.id)}">编辑</button></div>`).join("")}</div>`;
 }
 
 export function receiptPreviewHtml(receiptDraft = []) {

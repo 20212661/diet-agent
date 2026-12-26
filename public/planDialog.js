@@ -1,4 +1,4 @@
-export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate }) {
+export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate, stockUse }) {
   const planDialog = document.createElement("dialog");
   planDialog.className = "plan-recipe-dialog";
   document.body.append(planDialog);
@@ -6,11 +6,14 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
   let openedPlanAlternatives = [];
   let requestVersion = 0;
   let openedPlanContext = null;
+  /** 等待核对库存的提交：完成计划菜时先看一眼用掉了什么。 */
+  let openedStockPreview = null;
   const isCurrent = (context) => planDialog.open && context.version === requestVersion
     && getData()?.userId === context.userId;
   function invalidateDialog() {
     requestVersion += 1;
     openedPlanContext = null;
+    openedStockPreview = null;
     openedPlanAlternatives = [];
   }
   planDialog.addEventListener("close", () => { if (!planDialog.open) invalidateDialog(); });
@@ -25,6 +28,7 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
       day: JSON.parse(JSON.stringify(selected)) };
     const day = context.day;
     openedPlanContext = null;
+    openedStockPreview = null;
     openedPlanAlternatives = [];
     openedPlanDate = date;
     planDialog.innerHTML = `<div class="dialog-loading">正在读取菜谱…</div>`;
@@ -85,7 +89,7 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
       ${recipes.map((recipe) => `<section><h3>${esc(recipe.name)} · 做法</h3><ol class="recipe-steps">${list(recipe.steps).map((step) => `<li>${esc(step)}</li>`).join("")}</ol></section>`).join("")}
       <section><h3>备料状态</h3><p class="support-copy">${esc(readiness.map((item) => `${item.ingredient}：${item.status === "owned" ? "库存有（数量未核验）" : item.status === "already_on_list" ? "已在采购清单" : "待加入采购清单"}`).join("；") || "无必需食材记录")}</p></section>
       <section><h3>换一道</h3>${alternatives}</section>
-      <div class="dialog-actions"><button type="button" class="secondary-button" data-plan-completed="${day.completed ? "false" : "true"}">${day.completed ? "撤销已完成" : "我做了这道菜"}</button>${day.hasDinnerLog ? `<span class="support-copy">当天另有晚餐记录</span>` : ""}<button type="button" class="text-button" data-record-plan-meal>记录这顿饭</button></div>`;
+      <div data-plan-stock></div><div class="dialog-actions"><button type="button" class="secondary-button" data-plan-completed="${day.completed ? "false" : "true"}">${day.completed ? "撤销已完成" : "我做了这道菜"}</button>${day.hasDinnerLog ? `<span class="support-copy">当天另有晚餐记录</span>` : ""}<button type="button" class="text-button" data-record-plan-meal>记录这顿饭</button></div>`;
   }
   async function planDialogWrite(context, url, payload, method = "POST") {
     const pending = getPendingWrite(url, payload);
@@ -104,7 +108,32 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
     if (result.plan) getData().weeklyPlan = result.plan;
     if (result.inventory) getData().inventory = result.inventory;
     renderPage();
-    return true;
+    return result;
+  }
+  async function completePlanDay(context, completed, stock = {}) {
+    const { day } = context;
+    const endpoint = `/api/weekly-plan/${encodeURIComponent(context.weekStartDate)}/day/${encodeURIComponent(day.date)}/complete`;
+    const saved = await planDialogWrite(context, endpoint, { weekStartDate: context.weekStartDate, date: day.date, recipeId: day.mainRecipe.id, updatedAt: context.updatedAt, completed, ...stock });
+    if (!saved) return;
+    const skipped = list(saved.skipped);
+    if (completed) toast(list(saved.summary).length ? `已完成，库存已更新：${saved.summary.join("；")}` : "已标记计划菜完成。");
+    else toast(skipped.length ? `已撤销。${skipped.join("、")}后来又改过，请到库存页核对。` : saved.inventory ? "已撤销完成状态，库存也恢复了。" : "已撤销完成状态。");
+    if (isCurrent(context)) await openPlanDay(day.date);
+  }
+  async function onPlanStockSubmit(event) {
+    if (!event.target.matches("[data-stock-use]")) return;
+    event.preventDefault();
+    const context = openedPlanContext;
+    const preview = openedStockPreview;
+    if (!context || !preview || !isCurrent(context)) return;
+    const button = event.target.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      await completePlanDay(context, true, { inventoryUpdatedAt: preview.inventoryUpdatedAt, stockItems: stockUse.readStockUse(event.target) });
+    } catch (error) {
+      button.disabled = false;
+      if (planDialog.open) toast(error instanceof Error ? error.message : "操作失败，请重试。");
+    }
   }
   async function onPlanDialogClick(event) {
     if (event.target.closest("[data-close-plan-dialog]") || event.target === planDialog) { invalidateDialog(); planDialog.close(); return; }
@@ -128,10 +157,21 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
         if (isCurrent(context)) await openPlanDay(day.date);
       } else if (event.target.closest("[data-plan-completed]")) {
         const completed = event.target.closest("[data-plan-completed]").dataset.planCompleted === "true";
-        const endpoint = `/api/weekly-plan/${encodeURIComponent(context.weekStartDate)}/day/${encodeURIComponent(day.date)}/complete`;
-        if (!await planDialogWrite(context, endpoint, { weekStartDate: context.weekStartDate, date: day.date, recipeId: day.mainRecipe.id, updatedAt: context.updatedAt, completed })) return;
-        toast(completed ? "已标记计划菜完成。" : "已撤销完成状态。");
-        if (isCurrent(context)) await openPlanDay(day.date);
+        if (completed && stockUse) {
+          const preview = await stockUse.fetchStockUse([day.mainRecipe.id, ...(day.sideRecipe ? [day.sideRecipe.id] : [])], day.date);
+          if (!isCurrent(context)) return;
+          if (preview.items.length) {
+            openedStockPreview = preview;
+            const area = planDialog.querySelector("[data-plan-stock]");
+            area.innerHTML = stockUse.stockUseForm(preview, "标记完成并更新库存");
+            area.scrollIntoView({ block: "nearest" });
+            return;
+          }
+        }
+        await completePlanDay(context, completed);
+      } else if (event.target.closest("[data-stock-cancel]")) {
+        openedStockPreview = null;
+        planDialog.querySelector("[data-plan-stock]").innerHTML = "";
       } else if (event.target.closest("[data-replace-recipe]")) {
         const recipeId = event.target.closest("[data-replace-recipe]").dataset.replaceRecipe;
         const endpoint = `/api/weekly-plan/${encodeURIComponent(context.weekStartDate)}/day/${encodeURIComponent(day.date)}/replace`;
@@ -155,5 +195,6 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
   }
 
   planDialog.addEventListener("click", onPlanDialogClick);
+  planDialog.addEventListener("submit", onPlanStockSubmit);
   return { openPlanDay };
 }

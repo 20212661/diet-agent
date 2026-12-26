@@ -1,6 +1,7 @@
 import type { RouteContext } from "../context.js";
 import * as store from "../../store/index.js";
 import { findRecipe, getWeeklyPlanAlternatives, replacePlanDayRecipe } from "../../services/weeklyPlanService.js";
+import { confirmStockUse, parseStockChoices, undoStockUse, type StockUseResult, type UndoStockUseResult } from "../../services/stockUse.js";
 import { isValidIsoDate } from "../../utils/date.js";
 import { readJson, sendJson, sendWriteError } from "../helpers/http.js";
 
@@ -57,11 +58,29 @@ export async function handleWeeklyPlanRoutes(ctx: RouteContext): Promise<boolean
       if (!isValidIsoDate(weekStartDate) || !isValidIsoDate(date) || typeof payload.updatedAt !== "string" || typeof payload.recipeId !== "string" || typeof payload.completed !== "boolean") {
         throw new Error("计划日期、版本或完成状态无效。");
       }
-      const result = await ctx.executeWebWriteOnce(url.pathname, payload, () =>
-        store.setWeeklyPlanDayCompleted(ctx.userId, weekStartDate, date, payload.recipeId as string, payload.updatedAt as string, payload.completed as boolean));
+      const recipeId = payload.recipeId;
+      const completed = payload.completed;
+      const planKey = `${weekStartDate}/${date}/${recipeId}`;
+      const items = payload.stockItems === undefined ? undefined : parseStockChoices(payload.stockItems);
+      const result = await ctx.executeWebWriteOnce(url.pathname, payload, () => {
+        const change = store.setWeeklyPlanDayCompleted(ctx.userId, weekStartDate, date, recipeId, payload.updatedAt as string, completed);
+        let stock: StockUseResult | UndoStockUseResult | undefined;
+        if (change.status === "updated" && completed && items) {
+          const side = change.plan?.days.find((day) => day.date === date)?.sideRecipe;
+          stock = confirmStockUse(ctx.userId, {
+            recipeIds: [recipeId, ...(side ? [side.id] : [])], date, items, planKey,
+            ...(typeof payload.inventoryUpdatedAt === "string" ? { inventoryUpdatedAt: payload.inventoryUpdatedAt } : {}),
+          });
+        } else if (change.status === "updated" && !completed) stock = undoStockUse(ctx.userId, { planKey });
+        // 库存变了，计划里的备料状态要重新算
+        return { ...change, ...(stock ? { stock, plan: store.getWeeklyPlan(ctx.userId, weekStartDate) } : {}) };
+      });
       if (result.status === "conflict") sendJson(response, 409, { error: "计划已更新，请刷新后重试。", plan: result.plan });
       else if (result.status === "not_found") sendJson(response, 404, { error: "找不到这一天的计划。" });
-      else sendJson(response, 200, { saved: true, plan: result.plan });
+      else sendJson(response, 200, {
+        saved: true, plan: result.plan,
+        ...(result.stock ? { inventory: result.stock.inventory, ...("skipped" in result.stock ? { skipped: result.stock.skipped } : { summary: result.stock.summary }) } : {}),
+      });
     } catch (error) {
       sendWriteError(response, error, "更新完成状态失败。");
     }

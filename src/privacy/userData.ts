@@ -74,7 +74,7 @@ function tableExists(db: Database.Database, table: string): boolean {
 }
 
 function clearDatabaseRows(db: Database.Database, userId: string): void {
-  const tables = ["user_profiles", "kitchen_profiles", "ingredient_inventory", "meal_logs", "meal_operations", "web_write_operations", "chat_operations", "weekly_plan_day_status", "cooking_feedback", "weekly_plans", "meal_plans", "user_recipes", "task_states", "household_members"];
+  const tables = ["user_profiles", "kitchen_profiles", "ingredient_inventory", "meal_logs", "meal_operations", "web_write_operations", "chat_operations", "weekly_plan_day_status", "cooking_feedback", "weekly_plans", "meal_plans", "user_recipes", "task_states", "household_members", "stock_uses"];
   const clear = db.transaction(() => {
     for (const table of [...SHOPPING_TABLES, ...tables]) {
       if (tableExists(db, table)) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
@@ -112,6 +112,7 @@ export function getUserDataOverview(userId: string): UserDataOverview {
       userRecipes: count("user_recipes"),
       taskStates: count("task_states"),
       householdMembers: count("household_members"),
+      stockUses: count("stock_uses"),
       agentTraces: tableExists(db, "agent_traces") ? count("agent_traces") : 0,
     },
     sessionFiles: countFiles(sessionDir),
@@ -157,6 +158,7 @@ export function exportUserData(userId: string, transcript: readonly Conversation
       taskStates: store.listTaskStates(userId),
       weeklyPlans,
       mealPlans,
+      stockUses: db.prepare("SELECT * FROM stock_uses WHERE user_id = ? ORDER BY created_at").all(userId),
       shopping: Object.fromEntries(SHOPPING_TABLES.map(table => [table, db.prepare(`SELECT * FROM ${table} WHERE user_id = ?`).all(userId)])),
     },
     currentConversation: [...transcript],
