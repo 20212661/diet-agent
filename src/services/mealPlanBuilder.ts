@@ -1,9 +1,8 @@
 import * as store from "../store/index.js";
 import { todayDate } from "../store/shared.js";
-import { computeIngredientReadiness, matchRecipes, type MatchRecipeResult } from "../recipes/recipeMatcher.js";
+import { computeIngredientReadiness, ingredientMatched, matchRecipes, type MatchRecipeResult } from "../recipes/recipeMatcher.js";
 import { noteMealPlanToolCall, noteSuggestedRecipes, rejectedRecipeIdsForUser } from "../tasks/taskStateService.js";
 import { assessFoodSafety } from "../recipes/foodSafety.js";
-import { normalizeIngredientId } from "../recipes/ingredientTaxonomy.js";
 import { executionBlockReason, recipeBlockReason, type ExecutableMeal } from "../recipes/executionConstraints.js";
 import { diningProfileForMatching, resolveDiningMembers } from "./household.js";
 import type { KitchenProfile } from "../types/diet.js";
@@ -83,14 +82,6 @@ function inferTimeLimit(target?: string): number | undefined {
   return match ? Math.max(1, Math.min(240, Number(match[1]))) : undefined;
 }
 
-function ingredientAvailable(name: string, available: readonly string[]): boolean {
-  const id = normalizeIngredientId(name);
-  return available.some((candidate) => {
-    const candidateId = normalizeIngredientId(candidate);
-    return candidateId === id || candidate.toLocaleLowerCase().includes(name.toLocaleLowerCase()) || name.toLocaleLowerCase().includes(candidate.toLocaleLowerCase());
-  });
-}
-
 function unavailableMeal(mealType: PlannedMealType, reason: string): PlannedMeal {
   return { mealType, source: "unavailable", name: `${MEAL_LABELS[mealType]}暂无符合条件的方案`, ingredients: [], missingIngredients: [], reasons: [reason] };
 }
@@ -131,12 +122,12 @@ function chooseTemplate(
     if (executionBlockReason(option, kitchen, profile, timeLimitMinutes)) return [];
     const safety = assessFoodSafety(option.ingredients, profile);
     if (safety.status !== "clear") return [];
-    const matched = option.ingredients.filter((ingredient) => ingredientAvailable(ingredient, availableNames));
+    const matched = option.ingredients.filter((ingredient) => ingredientMatched(ingredient, availableNames));
     const styleTerms = [...preferredStyles, target].filter(Boolean);
     const styleScore = styleTerms.reduce((score, term) => score + (option.text.includes(term) ? 4 : 0), 0);
     const key = `${mealType}:${option.text}`;
     const score = matched.length * 5 + styleScore - (usage.get(key) ?? 0) * 12;
-    const missing = option.ingredients.filter((ingredient) => !ingredientAvailable(ingredient, availableNames));
+    const missing = option.ingredients.filter((ingredient) => !ingredientMatched(ingredient, availableNames));
     return [{ option, key, score, matched, missing }];
   });
   candidates.sort((a, b) => b.score - a.score || a.key.localeCompare(b.key));

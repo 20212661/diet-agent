@@ -28,6 +28,8 @@ import { reciprocalRankFusion } from "./rrf.js";
 
 /** 每个通道召回的候选数（融合前），融合后再取 topK */
 const RECALL_N = 50;
+/** 远程 embedding 建索引的并发数：首次要索引近 200 道，逐条请求会超过工具的 20 秒上限。 */
+const REMOTE_EMBED_CONCURRENCY = 8;
 /** RRF 常数 k（业界经验值） */
 const RRF_K = 60;
 
@@ -99,16 +101,30 @@ export class RecipeRetriever {
       tasks.push({ id: r.id, text, hash });
     }
 
+    // 无向量通道时全是本地 SQL，一批写完；本地模型逐条推理；远程 API 小批并发。
+    const batchSize = !this.config ? Math.max(1, tasks.length)
+      : this.config.provider === "local" ? 1 : REMOTE_EMBED_CONCURRENCY;
     let embedded = 0;
-    for (const t of tasks) {
-      if (this.vectors && this.config) {
-        const { vector } = await embed(t.text, this.config);
-        this.vectors.upsert(t.id, vector);
-      }
-      this.fts?.upsert(t.id, t.text); // 本地 SQL，无 API 成本
-      this.textHashes.set(t.id, t.hash);
-      this.saveTextHashes();
-      embedded++;
+    for (let start = 0; start < tasks.length; start += batchSize) {
+      const batch = tasks.slice(start, start + batchSize);
+      const results = await Promise.allSettled(batch.map(async (task) => ({
+        task,
+        vector: this.vectors && this.config ? (await embed(task.text, this.config)).vector : undefined,
+      })));
+      // 同批里成功的照常提交，下次启动只补失败的；有失败再抛给调用方。
+      this.db.transaction(() => {
+        for (const result of results) {
+          if (result.status === "rejected") continue;
+          const { task, vector } = result.value;
+          if (vector) this.vectors?.upsert(task.id, vector);
+          this.fts?.upsert(task.id, task.text);
+          this.textHashes.set(task.id, task.hash);
+          embedded++;
+        }
+        this.saveTextHashes();
+      })();
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
     }
     if (this.config) saveEmbeddingMeta(this.db, this.config);
 
@@ -226,15 +242,15 @@ function indexedRecipeUniverse(): RecipeRecord[] {
 /**
  * 获取 hybrid 检索器单例（懒加载，首次调用时索引菜谱）。
  * 向量通道需要 embedding key；FTS5 关键词通道不需要 key。
- * local embedding 加载失败（未安装/离线/下载失败）时打一行原因并退回纯 FTS，
+ * embedding 失败（本地模型未安装/离线，或远程 API 不可用）时打一行原因并退回纯 FTS，
  * 不报错、不阻塞启动。两通道都不可用时返回 null（调用方退回纯 matcher）。
  */
 export function getRetriever(): Promise<RecipeRetriever | null> {
   if (_retrieverPromise) return _retrieverPromise;
   _retrieverPromise = (async () => {
     const config = resolveEmbeddingConfig(); // 可能 null（EMBEDDING_PROVIDER=off）
-    if (config?.provider === "local") {
-      // local embedding 优先尝试索引；失败（未安装/离线/下载失败）退回纯 FTS
+    if (config) {
+      // 向量通道优先；失败（本地模型未安装/离线，或远程 API 报错/超时）退回纯 FTS
       try {
         const retriever = new RecipeRetriever(store.getDatabase(), config);
         const { embedded, reused } = await retriever.indexRecipes(indexedRecipeUniverse());
@@ -244,13 +260,14 @@ export function getRetriever(): Promise<RecipeRetriever | null> {
         );
         return retriever.isAvailable() ? retriever : null;
       } catch (e) {
-        // 提取可读原因（localEmbedder 的错误消息已含说明），打一行退回纯 FTS
-        const reason = e instanceof Error ? e.message.slice(0, 120) : String(e).slice(0, 120);
-        console.log(`[RAG] local embedding 不可用（${reason}），退回纯 FTS5 关键词通道`);
+        // localEmbedder 的错误消息已含说明；远程 API 的响应正文不进日志，只留错误类型
+        const reason = config.provider !== "local" ? `errorType=${e instanceof Error ? e.name : typeof e}`
+          : e instanceof Error ? e.message.slice(0, 120) : String(e).slice(0, 120);
+        console.log(`[RAG] ${config.provider} embedding 不可用（${reason}），退回纯 FTS5 关键词通道`);
         // 不 return null——FTS 仍然可用，构建无向量通道的 retriever
       }
     }
-    // 纯 FTS（EMBEDDING_PROVIDER=off 或 local 加载失败退回）
+    // 纯 FTS（EMBEDDING_PROVIDER=off 或向量通道失败退回）
     try {
       const retriever = new RecipeRetriever(store.getDatabase(), null);
       await retriever.indexRecipes(indexedRecipeUniverse());
@@ -289,7 +306,10 @@ export function deleteRecipeIndexEntries(ids: readonly string[]): void {
     const db = store.getDatabase();
     const placeholders = ids.map(() => "?").join(",");
     db.prepare(`DELETE FROM fts_recipes WHERE id IN (${placeholders})`).run(...ids);
-    db.prepare(`DELETE FROM vec_recipes WHERE id IN (${placeholders})`).run(...ids);
+    // 纯 FTS 模式从未建过向量表；直接 DELETE 会抛错，连带跳过下面的 hash 清理
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'vec_recipes'").get()) {
+      db.prepare(`DELETE FROM vec_recipes WHERE id IN (${placeholders})`).run(...ids);
+    }
     const row = db.prepare("SELECT value FROM rag_meta WHERE key = 'text_hashes'").get() as { value: string } | undefined;
     if (row) {
       const hashes = JSON.parse(row.value) as Record<string, string>;

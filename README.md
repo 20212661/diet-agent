@@ -215,7 +215,7 @@ src/
     repositories/                # 画像、厨房、库存、饮食、反馈、菜谱、周计划仓储
     sqliteStore.ts               # 兼容旧导入路径的统一 facade
     index.ts                     # 统一存储导出
-  tools/                         # Agent 工具定义（22 个）
+  tools/                         # Agent 工具定义（25 个）
   types/
     diet.ts                      # TypeScript 类型定义
   utils/
@@ -259,9 +259,9 @@ LLM 决策调用工具
 工具参数修复中间件 ── 统一兜底 LLM 输出的 数组 / 布尔 / 数字 / 缺失字段
     │
     ▼
-22 个领域工具 ── 读写 SQLite（画像 / 库存 / 三餐 / 反馈 / 饮食计划）
+25 个领域工具 ── 读写 SQLite（画像 / 库存 / 三餐 / 反馈 / 饮食计划）
     │
-    ├─ search_recipes：默认 FTS5/BM25；显式启用后「向量召回 + 关键词召回」→ RRF → matcher 精排
+    ├─ search_recipes：「向量召回（默认本地模型）+ FTS5 关键词召回」→ RRF → matcher 精排；向量不可用时只用 FTS5
     │
     └─ 菜谱推荐走「确定性评分算法」，而非让 LLM 直接推荐
     ▼
@@ -282,12 +282,12 @@ LLM 决策调用工具
 | **业务领域模型**（菜谱 / 库存 / 画像 / 反馈 / 周计划） | ✅ 自研 |
 | **SQLite 持久化 + schema 迁移** | ✅ 自研 |
 | **多维度菜谱评分匹配算法** | ✅ 自研 |
-| **FTS5 默认召回 + 可选 hybrid（OpenAI/GLM/本地 bge-small-zh + RRF）** | ✅ 自研 |
+| **hybrid 召回（本地 bge-small-zh / OpenAI / GLM + FTS5 + RRF），可退回纯 FTS5** | ✅ 自研 |
 | **规范化食材、过敏原别名与 TypeBox 菜谱校验** | ✅ 自研 |
 | **多模型候选链 + 错误感知降级** | ✅ 自研 |
 | **工具参数修复中间件** | ✅ 自研 |
 | **分层系统提示词 + 动态用户记忆注入** | ✅ 自研 |
-| **22 个领域工具** | ✅ 自研 |
+| **25 个领域工具** | ✅ 自研 |
 
 ## 🧠 关键工程决策
 
@@ -313,17 +313,17 @@ LLM 决策调用工具
 ### 5. hybrid 召回（向量 + 关键词 + RRF），精排仍交给确定性算法
 - **为什么**：单向量通道抓语义强但精确关键词弱（查"番茄"未必排前）；纯关键词抓精确但漏语义。hybrid 两通道互补——向量抓"清爽夏日菜"，关键词抓"番茄"。
 - **方案**：sqlite-vec 向量召回 + FTS5 BM25 关键词召回，各取 top-N，**RRF 融合**（只看排名、不看分数，规避向量距离与 BM25 分数量纲不一致）取 top-K，再交 `recipeMatcher` 精排（安全硬过滤、时间、反馈）。安全过滤绝不交给模糊的相似度。
-- **关键细节**：① 默认只启用 FTS5，避免下载模型和扩大依赖面；② FTS5 使用 bigram 双字预处理改善中文召回；③ 显式启用向量后，任一通道失败可降级到另一通道；④ 本地 bge-small-zh 使用可选 peer dependency，首次下载有跨进程锁、缓存完整性校验和离线错误提示；⑤ 换 provider（512↔1024↔1536 维）触发一次向量重建。
+- **关键细节**：① 默认尝试本地向量模型（首次搜索时下载约 30MB），未安装、离线或下载失败时自动只用 FTS5；② FTS5 使用 bigram 双字预处理改善中文召回；③ 任一通道失败可降级到另一通道；④ 本地 bge-small-zh 使用可选 peer dependency，首次下载有跨进程锁、缓存完整性校验和离线错误提示；⑤ 换 provider（512↔1024↔1536 维）触发一次向量重建。
 
-启用本地向量：
+本地向量需要可选依赖，未安装时自动只用 FTS5：
 
 ```bash
 npm install @huggingface/transformers
 # .env
-EMBEDDING_PROVIDER=local
+EMBEDDING_PROVIDER=local   # 默认值；openai / zai 使用对应 API，off 关闭向量
 ```
 
-不开启时无需安装 Transformers/ONNX，搜索默认走 FTS5。
+设为 `off` 时无需安装 Transformers/ONNX。选用 `openai` / `zai` 时，菜谱文本（含自己导入的菜谱）和搜索词会发送给对应服务商。
 
 ## 🛡 稳定性
 

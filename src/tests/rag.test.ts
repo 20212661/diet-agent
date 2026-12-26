@@ -10,7 +10,7 @@ const store = await import("../store/index.js");
 const { buildRecipeText, hashRecipeText } = await import("../rag/buildRecipeText.js");
 const { embed, normalize, resolveEmbeddingConfig } = await import("../rag/embeddingAdapter.js");
 const { InMemoryVecStore, SqliteVecStore, createVectorStore } = await import("../rag/vectorStore.js");
-const { RecipeRetriever, getRetriever, _resetRetrieverForTests } = await import("../rag/recipeRetriever.js");
+const { RecipeRetriever, deleteRecipeIndexEntries, getRetriever, _resetRetrieverForTests } = await import("../rag/recipeRetriever.js");
 const { searchRecipesTool } = await import("../tools/searchRecipes.js");
 
 const EMPTY_EXTENSION_CONTEXT = {} as ExtensionContext;
@@ -273,5 +273,62 @@ describe("search_recipes RAG 集成", () => {
     expect(retriever).not.toBeNull(); // FTS5 通道可用
     expect(retriever!.backends.fts).toBe(true);
     expect(retriever!.backends.vector).toBeNull(); // off → 向量关闭
+  });
+
+  it("没有字面命中的自然语言查询在全部菜谱里召回，而不是返回空", async () => {
+    process.env.EMBEDDING_PROVIDER = "off";
+    for (const query of ["下饭的牛肉", "适合减脂的高蛋白晚餐", "清爽夏日菜"]) {
+      const result = await searchRecipesTool.execute("test-nl", { userId: freshUser("rag_nl"), query }, undefined, undefined, EMPTY_EXTENSION_CONTEXT);
+      expect((result.details as { matches: unknown[] }).matches.length, query).toBeGreaterThan(0);
+    }
+  });
+
+  it("有字面命中时结果仍限定在命中集内", async () => {
+    process.env.EMBEDDING_PROVIDER = "off";
+    const result = await searchRecipesTool.execute("test-literal", { userId: freshUser("rag_lit"), query: "番茄", limit: 10 }, undefined, undefined, EMPTY_EXTENSION_CONTEXT);
+    const { matches } = result.details as { matches: Array<{ recipe: { name: string; ingredients: string[] } }> };
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.every(({ recipe }) => `${recipe.name}${recipe.ingredients.join()}`.includes("番茄"))).toBe(true);
+  });
+
+  it("EMBEDDING_PROVIDER=openai 真正启用向量通道，且索引并发受限", async () => {
+    process.env.EMBEDDING_PROVIDER = "openai";
+    process.env.OPENAI_API_KEY = "test-key";
+    let active = 0;
+    let peak = 0;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      peak = Math.max(peak, ++active);
+      await new Promise((resolve) => setImmediate(resolve));
+      active--;
+      return new Response(JSON.stringify({ data: [{ embedding: new Array(1536).fill(1) }] }), { status: 200 });
+    });
+    const retriever = await getRetriever();
+    expect(retriever!.config?.provider).toBe("openai");
+    expect(retriever!.backends.vector).not.toBeNull();
+    expect((await retriever!.recall("随便", 5)).channels.vector).toBeGreaterThan(0);
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(8);
+  });
+
+  it("远程 embedding 不可用时退回关键词通道，日志不带响应正文", async () => {
+    process.env.EMBEDDING_PROVIDER = "openai";
+    process.env.OPENAI_API_KEY = "test-key";
+    store.getDatabase().exec("DROP TABLE IF EXISTS vec_recipes");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("secret-body", { status: 401 }));
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const retriever = await getRetriever();
+    expect(retriever!.backends).toEqual({ vector: null, fts: true });
+    expect(log.mock.calls.flat().join("\n")).not.toContain("secret-body");
+  });
+
+  it("删除索引：没有向量表时也清掉文本 hash", async () => {
+    process.env.EMBEDDING_PROVIDER = "off";
+    const db = store.getDatabase();
+    db.exec("DROP TABLE IF EXISTS vec_recipes");
+    await getRetriever();
+    const id = store.getRecipeBook()[0]!.id;
+    deleteRecipeIndexEntries([id]);
+    const row = db.prepare("SELECT value FROM rag_meta WHERE key = 'text_hashes'").get() as { value: string };
+    expect(JSON.parse(row.value)).not.toHaveProperty(id);
   });
 });

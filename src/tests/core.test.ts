@@ -90,6 +90,15 @@ describe("食材库存状态更新", () => {
     expect(inventory.availableIngredients.find((i) => i.name === "皮蛋")?.status).toBe("available");
   });
 
+  it("只是字面包含的另一种食材不会被误标记", () => {
+    const userId = freshUser("ingredient_substring");
+    store.upsertIngredientInventory(userId, { availableIngredients: ["洋葱", "番茄酱", "小葱"], replaceAvailable: true });
+    expect(store.updateIngredientStatus(userId, "番茄", "used")).toBeNull();
+    expect(store.updateIngredientStatus(userId, "葱", "used")?.name).toBe("小葱");
+    expect(store.getIngredientInventory(userId).availableIngredients.filter((i) => i.status === "used").map((i) => i.name))
+      .toEqual(["小葱"]);
+  });
+
   it("精确匹配优先于子串匹配，不误伤同名食材", () => {
     const userId = freshUser("ingredient_exact");
     store.clearUserData(userId);

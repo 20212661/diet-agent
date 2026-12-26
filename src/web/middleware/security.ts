@@ -4,19 +4,7 @@ import { sendJson } from "../helpers/http.js";
 
 export const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
-export const API_POST_PATHS = new Set([
-  "/api/profile",
-  "/api/kitchen",
-  "/api/inventory",
-  "/api/inventory/items",
-  "/api/inventory/import",
-  "/api/meals",
-  "/api/weekly-plan/day/complete",
-  "/api/shopping-list/add-from-plan",
-  "/api/receipt/parse",
-  "/api/chat",
-  "/api/model/check",
-]);
+const WRITE_METHODS = ["POST", "PATCH", "DELETE"];
 
 export function normalizeHostName(value: string): string {
   return value.toLowerCase().replace(/^\[|\]$/g, "");
@@ -52,12 +40,9 @@ export function hasAllowedHostHeader(request: IncomingMessage, port: number): bo
   }
 }
 
+/** 所有 /api/ 下的写方法。按方法判定而不是列举路径——新增路由漏登记时不会静默跳过校验。 */
 export function isApiWriteRoute(method: string, path: string): boolean {
-  return API_POST_PATHS.has(path)
-    || path.startsWith("/api/shopping/")
-    || path.startsWith("/api/inventory/items/")
-    || /^\/api\/weekly-plan\/[^/]+\/day\/[^/]+\/(?:replace|complete)$/.test(path)
-    || /^\/api\/meals\/[^/]+(?:\/restore)?$/.test(path);
+  return WRITE_METHODS.includes(method) && path.startsWith("/api/");
 }
 
 export function verifySecurity(
@@ -71,12 +56,16 @@ export function verifySecurity(
     return false;
   }
 
-  if (["POST", "PATCH", "DELETE"].includes(request.method ?? "") && isApiWriteRoute(request.method!, url.pathname)) {
+  if (isApiWriteRoute(request.method ?? "", url.pathname)) {
     if (!hasAllowedOrigin(request, port)) {
       sendJson(response, 403, { error: "跨站请求已拒绝。" });
       return false;
     }
-    if (request.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase() !== "application/json") {
+    // 无请求体的 DELETE（幂等 ID 走 query）没有内容类型可校验
+    const bodylessDelete = request.method === "DELETE"
+      && !Number(request.headers["content-length"] ?? 0) && !request.headers["transfer-encoding"];
+    if (!bodylessDelete
+      && request.headers["content-type"]?.split(";", 1)[0]?.trim().toLowerCase() !== "application/json") {
       sendJson(response, 415, { error: "请求必须使用 application/json。" });
       return false;
     }

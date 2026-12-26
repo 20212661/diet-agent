@@ -270,6 +270,38 @@ export function normalizeIngredientId(name: string): string {
 export type AllergenMatchMode = "user-description" | "ingredient";
 
 /**
+ * 用户侧的类别词："海鲜"这类总称不是任何条目的别名，正向匹配不到虾/鱼，
+ * 反向子串反而命中"海鲜酱"（soy/wheat）——"海鲜过敏"的用户曾因此被推荐虾仁。
+ * 只用于 user-description 模式：食材侧的"海鲜酱""海鲜菇"不能据此判成含鱼虾。
+ */
+const USER_ALLERGY_CATEGORIES: ReadonlyArray<{ terms: readonly string[]; allergens: readonly AllergenId[] }> = [
+  { terms: ["海鲜", "海产", "水产", "河鲜", "seafood"], allergens: ["fish", "shellfish"] },
+];
+
+/** 用户描述是否命中某条目的别名。含类别词时含义已明确，不再走反向子串。 */
+function aliasMatches(normalized: string, alias: string, mode: AllergenMatchMode, hasCategory: boolean): boolean {
+  if (normalized === alias) return true;
+  // 食材侧：≥2 字别名的子串；禁反向、禁单字子串。
+  if (mode === "ingredient") return alias.length >= 2 && normalized.includes(alias);
+  // 用户侧保持宽松匹配（含单字子串与反向子串），宁可多拦。
+  return normalized.includes(alias) || (!hasCategory && alias.includes(normalized));
+}
+
+/** 含小麦必含麸质：条目只标 wheat（牛肉酱、海鲜酱、五香粉等）时补上 gluten。 */
+function addAllergens(target: Set<AllergenId>, allergens: readonly AllergenId[] | undefined): void {
+  for (const allergen of allergens ?? []) {
+    target.add(allergen);
+    if (allergen === "wheat") target.add("gluten");
+  }
+}
+
+function userCategories(normalized: string, mode: AllergenMatchMode) {
+  return mode === "user-description"
+    ? USER_ALLERGY_CATEGORIES.filter(({ terms }) => terms.some((term) => normalized.includes(term)))
+    : [];
+}
+
+/**
  * 把名称解析为过敏原 ID 集合。两种输入的匹配严格度不同：
  *
  * - user-description（默认）：用户的过敏/忌口是自由描述，保持宽松匹配——
@@ -295,15 +327,10 @@ function resolveAllergenIdsForName(name: string, mode: AllergenMatchMode): Aller
   return memoized(allergenCache, `${mode}|${name}`, () => {
     const allergens = new Set<AllergenId>();
     const normalized = normalizedText(name);
+    const categories = userCategories(normalized, mode);
+    for (const category of categories) addAllergens(allergens, category.allergens);
     for (const { alias, definition } of aliasEntries) {
-      const hit = mode === "user-description"
-        // 用户侧保持原有宽松匹配（含单字子串与反向子串），宁可多拦。
-        ? normalized === alias || normalized.includes(alias) || alias.includes(normalized)
-        // 食材侧：精确相等 + ≥2 字别名的子串；禁反向、禁单字子串。
-        : normalized === alias || (alias.length >= 2 && normalized.includes(alias));
-      if (hit) {
-        for (const allergen of definition.allergens ?? []) allergens.add(allergen);
-      }
+      if (aliasMatches(normalized, alias, mode, categories.length > 0)) addAllergens(allergens, definition.allergens);
     }
     if (isAllergenId(normalized)) allergens.add(normalized);
     return [...allergens].sort();
@@ -324,13 +351,9 @@ export function resolvePossibleAllergenIds(
     for (const allergen of memoized(possibleAllergenCache, `${mode}|${name}`, () => {
       const possible = new Set<AllergenId>();
       const normalized = normalizedText(name);
+      const hasCategory = userCategories(normalized, mode).length > 0;
       for (const { alias, definition } of aliasEntries) {
-        const hit = mode === "user-description"
-          ? normalized === alias || normalized.includes(alias) || alias.includes(normalized)
-          : normalized === alias || (alias.length >= 2 && normalized.includes(alias));
-        if (hit) {
-          for (const allergen of definition.possibleAllergens ?? []) possible.add(allergen);
-        }
+        if (aliasMatches(normalized, alias, mode, hasCategory)) addAllergens(possible, definition.possibleAllergens);
       }
       return [...possible].sort();
     })) {
