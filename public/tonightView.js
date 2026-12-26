@@ -1,0 +1,169 @@
+import { esc, list } from "./viewFormatters.js";
+
+const COMMON_INGREDIENTS = [
+  ["肉和水产", ["鸡腿", "鸡胸肉", "鸡翅", "猪肉", "排骨", "牛肉", "虾", "鱼"]],
+  ["蔬菜", ["番茄", "土豆", "青椒", "茄子", "白菜", "西兰花", "黄瓜", "青菜"]],
+  ["其他", ["鸡蛋", "豆腐", "面条", "米饭"]],
+];
+const PRESET = new Set(COMMON_INGREDIENTS.flatMap(([, names]) => names));
+
+/** 总览页"今晚吃什么"：点选主料 → 1 个首选 + 2 个备选，全程不需要模型 API Key。 */
+export function createTonightController({ root, getData, refreshData, getPendingWrite, toast }) {
+  let boundUser = null;
+  let selected = new Set();
+  let tired = false;
+  let result = null;
+  let seen = [];
+  let openId = null;
+  let busy = false;
+  let requestVersion = 0;
+
+  function reset(userId) {
+    boundUser = userId;
+    selected = new Set();
+    tired = false;
+    result = null;
+    seen = [];
+    openId = null;
+    requestVersion += 1;
+  }
+
+  const chip = (name) => `<button type="button" class="tonight-chip" data-tonight-have="${esc(name)}" aria-pressed="${selected.has(name)}">${esc(name)}</button>`;
+
+  function pickerMarkup(data) {
+    const stocked = list(data.inventory?.availableIngredients).filter((item) => item.isAvailable === true).length;
+    const extra = [...selected].filter((name) => !PRESET.has(name));
+    const groups = [...COMMON_INGREDIENTS, ...(extra.length ? [["自己填的", extra]] : [])];
+    return `${groups.map(([label, names]) => `<div class="tonight-row"><span class="tonight-label">${esc(label)}</span><div class="tonight-chips">${names.map(chip).join("")}</div></div>`).join("")}
+      <form class="tonight-row" data-tonight-add><label class="tonight-label" for="tonight-extra">还有别的</label><div class="tonight-chips"><input id="tonight-extra" name="extra" maxlength="40" placeholder="例如：蘑菇" autocomplete="off"><button type="submit" class="secondary-button">添加</button></div></form>
+      <div class="tonight-row"><span class="tonight-label">今天累吗</span><div class="tonight-chips"><button type="button" class="tonight-chip" data-tonight-tired="0" aria-pressed="${!tired}">还行</button><button type="button" class="tonight-chip" data-tonight-tired="1" aria-pressed="${tired}">很累，越省事越好</button></div></div>
+      <div class="tonight-go"><button type="button" class="primary-button" data-tonight-go>今晚吃什么</button><span>${stocked ? `库存里的 ${stocked} 样食材会自动算上` : "不选也可以，会直接给几道参考"}</span></div>`;
+  }
+
+  function dishMarkup(dish, index) {
+    const toBuy = dish.missing.filter((item) => !item.alreadyListed);
+    const listed = dish.missing.filter((item) => item.alreadyListed);
+    const facts = [
+      dish.uses.length ? `用到你的：${dish.uses.join("、")}` : "",
+      dish.missing.length ? "" : "主料齐了",
+      toBuy.length ? `还差：${toBuy.map((item) => item.name).join("、")}` : "",
+      listed.length ? `已在采购清单：${listed.map((item) => item.name).join("、")}` : "",
+      dish.checkPantry.length ? `确认家里有：${dish.checkPantry.join("、")}` : "",
+    ].filter(Boolean);
+    const open = openId === dish.id;
+    return `<article class="tonight-dish${index === 0 ? " first" : ""}">
+      <div class="tonight-rank">${index === 0 ? "就吃这个" : "或者"}</div>
+      <h3>${esc(dish.name)}</h3>
+      <p class="tonight-time">动手 ${Number(dish.activeMinutes)} 分钟，共 ${Number(dish.totalMinutes)} 分钟</p>
+      ${facts.map((fact) => `<p>${esc(fact)}</p>`).join("")}
+      <div class="tonight-actions"><button type="button" class="secondary-button" data-tonight-open="${esc(dish.id)}" aria-expanded="${open}">${open ? "收起做法" : "看做法"}</button>${toBuy.length ? `<button type="button" class="secondary-button" data-tonight-buy="${esc(dish.id)}">缺的加入采购清单</button>` : listed.length ? `<button type="button" class="secondary-button" data-page="inventory">去采购</button>` : ""}<button type="button" class="secondary-button" data-tonight-done="${esc(dish.id)}">做完了，记一笔</button></div>
+      ${open ? `<div class="tonight-method"><p>食材：${esc(dish.ingredients.join("、"))}</p><ol>${dish.steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol></div>` : ""}
+    </article>`;
+  }
+
+  function resultMarkup() {
+    if (!result) return "";
+    const safety = result.avoided.length
+      ? `<p class="tonight-safety">已避开：${esc(result.avoided.join("、"))}。包装食品请再看一眼配料表。</p>`
+      : `<p class="tonight-safety">还没有填写过敏或忌口，推荐不会避开任何食材。<button type="button" class="text-button" data-page="profile">去填写</button></p>`;
+    if (!result.dishes.length) {
+      return `<p class="tonight-empty">${esc(result.emptyReason)}</p>${seen.length ? '<button type="button" class="secondary-button" data-tonight-go>重新开始</button>' : ""}${safety}`;
+    }
+    return `<div class="tonight-dishes">${result.dishes.map(dishMarkup).join("")}</div><div class="tonight-actions"><button type="button" class="secondary-button" data-tonight-more>都不想吃，换一批</button></div>${safety}`;
+  }
+
+  function render(data) {
+    if (boundUser !== data.userId) reset(data.userId);
+    return `<section class="tonight-panel" aria-label="今晚吃什么"><h2>今晚吃什么</h2><p class="tonight-intro">点一下手边有的主料，直接给你一个答案。</p><div data-tonight-picker>${pickerMarkup(data)}</div><div data-tonight-result aria-live="polite">${resultMarkup()}</div></section>`;
+  }
+
+  const rerenderPicker = () => { const area = root.querySelector("[data-tonight-picker]"); if (area) area.innerHTML = pickerMarkup(getData()); };
+  const rerenderResult = () => { const area = root.querySelector("[data-tonight-result]"); if (area) area.innerHTML = resultMarkup(); };
+
+  async function recommend(more) {
+    const version = ++requestVersion;
+    const userId = getData().userId;
+    if (!more) seen = [];
+    const query = new URLSearchParams();
+    for (const name of selected) query.append("have", name);
+    if (tired) query.set("tired", "1");
+    for (const id of seen) query.append("exclude", id);
+    const response = await fetch(`/api/tonight?${query}`, { cache: "no-store" });
+    const body = await response.json();
+    // 等待期间又点了一次，或换了用户：旧结果作废
+    if (version !== requestVersion || getData()?.userId !== userId) return;
+    if (!response.ok) throw new Error(body.error || "推荐失败，请重试。");
+    result = body;
+    openId = null;
+    seen = [...seen, ...body.dishes.map((dish) => dish.id)];
+    if (body.dishes.length) try { localStorage.setItem(`diet-agent:onboarding:first-dinner:${userId}`, "true"); } catch {}
+    rerenderResult();
+  }
+
+  async function write(endpoint, payload) {
+    const pending = getPendingWrite(endpoint, payload);
+    const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", "X-Diet-User-Id": encodeURIComponent(pending.userId) }, body: JSON.stringify({ ...pending.payload, operationId: pending.operationId }) });
+    const body = await response.json();
+    localStorage.removeItem(pending.key);
+    if (!response.ok) throw new Error(body.error || "保存失败，请重试。");
+    return body;
+  }
+
+  async function addMissing(dish) {
+    for (const item of dish.missing.filter((entry) => !entry.alreadyListed)) {
+      await write("/api/inventory/items", { name: item.name, status: "planned" });
+      // 同一样食材可能几道菜都缺，一起标成已列入
+      for (const other of result.dishes) for (const entry of other.missing) if (entry.name === item.name) entry.alreadyListed = true;
+    }
+    toast("缺的主料已加入采购清单。");
+    await refreshData();
+  }
+
+  async function recordMeal(dish) {
+    await write("/api/meals", { date: getData().date, mealType: "dinner", foods: [{ name: dish.name, amount: "1份" }], note: "来自今晚吃什么" });
+    result = null;
+    toast(`已记录晚餐：${dish.name}。接下来几天不会再推荐它。`);
+    await refreshData();
+  }
+
+  async function run(action, button) {
+    if (busy) return;
+    busy = true;
+    if (button) button.disabled = true;
+    try { await action(); } catch (error) { toast(error instanceof Error ? error.message : "操作失败，请重试。"); }
+    finally { busy = false; if (button?.isConnected) button.disabled = false; }
+  }
+
+  root.addEventListener("submit", (event) => {
+    if (!event.target.matches("[data-tonight-add]")) return;
+    event.preventDefault();
+    const names = String(new FormData(event.target).get("extra") ?? "").split(/[,，、\s]+/).filter(Boolean);
+    if (!names.length) return;
+    for (const name of names) selected.add(name);
+    rerenderPicker();
+    root.querySelector("#tonight-extra")?.focus();
+  });
+
+  root.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    const { tonightHave, tonightTired, tonightOpen, tonightBuy, tonightDone } = button.dataset;
+    const dish = (id) => result?.dishes.find((entry) => entry.id === id);
+    if (tonightHave !== undefined) {
+      if (selected.has(tonightHave)) selected.delete(tonightHave); else selected.add(tonightHave);
+      button.setAttribute("aria-pressed", String(selected.has(tonightHave)));
+    } else if (tonightTired !== undefined) {
+      tired = tonightTired === "1";
+      root.querySelectorAll("[data-tonight-tired]").forEach((node) => node.setAttribute("aria-pressed", String((node.dataset.tonightTired === "1") === tired)));
+    } else if (button.matches("[data-tonight-go]")) run(() => recommend(false), button);
+    else if (button.matches("[data-tonight-more]")) run(() => recommend(true), button);
+    else if (tonightOpen !== undefined) {
+      openId = openId === tonightOpen ? null : tonightOpen;
+      rerenderResult();
+      root.querySelector(`[data-tonight-open="${CSS.escape(tonightOpen)}"]`)?.focus();
+    } else if (tonightBuy !== undefined && dish(tonightBuy)) run(() => addMissing(dish(tonightBuy)), button);
+    else if (tonightDone !== undefined && dish(tonightDone)) run(() => recordMeal(dish(tonightDone)), button);
+  });
+
+  return { render };
+}

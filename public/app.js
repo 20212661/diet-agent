@@ -7,6 +7,7 @@ import { renderInventoryPage, parseIngredientLines, parseReceiptText, receiptPre
 import { renderDiaryPage, mealEditorForm } from "./diaryView.js";
 import { modelStatusLabel, renderOverviewPage, renderPlanPage, renderAgentPage } from "./planAgentViews.js";
 import { createRecipeImportController } from "./recipeImportView.js";
+import { createTonightController } from "./tonightView.js";
 
 const pages = [
   { id: "overview", title: "今日总览", icon: "◫", description: "今天的饮食节奏、食材和计划都在这里。" },
@@ -54,6 +55,7 @@ const { sendChat, bindRecoveryUser, getPendingWrite, statusLabel: chatStatusLabe
 
 const { openPlanDay } = createPlanDialog({ getData: () => data, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate });
 const shoppingController = createShoppingController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
+const tonightController = createTonightController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const recipeImportController = createRecipeImportController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 
 function toast(message) {
@@ -73,7 +75,7 @@ function renderPage() {
     return;
   }
   if (currentPage === "overview") {
-    pageContent.innerHTML = renderOverviewPage(data);
+    pageContent.innerHTML = renderOverviewPage(data, tonightController.render(data));
   } else if (currentPage === "profile") {
     pageContent.innerHTML = renderProfilePage(data.profile, selected.description, data.householdMembers);
     pageContent.querySelector("form[data-save-form='profile']").dataset.updatedAt = data.profile?.updatedAt ?? "";

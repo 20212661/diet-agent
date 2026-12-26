@@ -85,6 +85,7 @@ describe("浏览器聊天恢复生命周期", () => {
       "planAgentViews",
       "chatController",
       "planDialog",
+      "tonightView",
       "app",
     ].map((name) =>
       readFileSync(new URL(`../../public/${name}.js`, import.meta.url), "utf8")

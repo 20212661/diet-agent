@@ -62,13 +62,13 @@ export function readinessSummary(days) {
         : list(days).length ? "当前菜单所需食材均可在库存中找到（数量未核验）。" : "生成计划时，助手会优先考虑库存并列出采购状态。";
 }
 
-export function renderOverviewPage(data) {
+export function renderOverviewPage(data, tonight = "") {
   const { profile, kitchen, inventory, today, weeklyPlan, agent } = data;
   const meals = list(today?.meals);
   const available = list(inventory?.availableIngredients).filter((item) => item.isAvailable === true);
   const completeDays = list(weeklyPlan?.days).filter((day) => day.completed).length;
   const totalCals = today?.estimatedTotalCalories;
-  return `${pageIntro("PERSONAL FOOD DESK", `${greeting()}，今天想怎么吃？`, readableDate(data.date), `<button class="primary-button" data-chat-prompt="根据我的库存和厨房条件，帮我安排今天的晚饭。">✳ 让助手安排晚饭</button>`)}${onboardingMarkup(profile, available, weeklyPlan, data.userId)}
+  return `${pageIntro("PERSONAL FOOD DESK", `${greeting()}，今天想怎么吃？`, readableDate(data.date), `<button class="secondary-button" data-chat-prompt="根据我的库存和厨房条件，帮我安排今天的晚饭。">和助手聊聊晚饭</button>`)}${tonight}${onboardingMarkup(profile, available, weeklyPlan, data.userId)}
     <div class="grid stats-grid">${stat("今日记录", `${meals.length} 餐`, meals.length ? "记录会同步给饮食助手" : "还没有记录", "◷")}${stat("热量估算", totalCals !== undefined ? `${Math.round(totalCals)} kcal` : "待记录", totalCals !== undefined ? "仅统计可追溯数据" : "记录食物后显示", "⌁")}${stat("可用食材", `${available.length} 项`, available.filter((item) => item.expiresSoon).length ? `${available.filter((item) => item.expiresSoon).length} 项即将到期` : "来自你的本地库存", "▤")}${stat("周计划进度", weeklyPlan ? `${completeDays}/${weeklyPlan.days.length} 天` : "未安排", weeklyPlan ? `从 ${weeklyPlan.weekStartDate} 开始` : "可请助手规划一周", "▦")}</div>
     <div class="grid dashboard-grid"><div>${panel("今日饮食", mealRows(meals), data.date, `<button class="panel-link" data-page="diary">查看记录 →</button>`)}${panel("手边食材", inventoryTags(inventory, "availableIngredients"), `${available.length} 项可用`, `<button class="panel-link" data-page="inventory">管理库存 →</button>`)}</div><div>${panel("本周计划", planRows(weeklyPlan, 4), weeklyPlan ? `本周 · ${weeklyPlan.weekStartDate}` : "安排一周的晚餐", `<button class="panel-link" data-page="plan">查看全部 →</button>`)}${panel("模型连接", `<div class="support-copy"><strong>${esc(modelStatusLabel(agent))}</strong><p>${esc(modelStatusHelp(agent))}</p></div>`, agent.model, modelCheckButton())}</div></div>`;
 }
