@@ -57,10 +57,10 @@ describe("今晚吃什么", () => {
   });
 
   it("刚吃过的菜几天内不再推荐，过几天恢复", () => {
-    const [first] = names(recommendTonight(userId, { have: ["鸡蛋", "番茄"] }, "2030-04-08"));
+    const [first] = names(recommendTonight(userId, { have: ["鸡蛋", "番茄"] }, new Date("2030-04-08T18:00:00")));
     store.addMealLog({ userId, date: "2030-04-08", mealType: "dinner", foods: [{ name: first!, amount: "1份" }] });
-    expect(names(recommendTonight(userId, { have: ["鸡蛋", "番茄"] }, "2030-04-09"))).not.toContain(first);
-    expect(names(recommendTonight(userId, { have: ["鸡蛋", "番茄"] }, "2030-04-12"))).toContain(first);
+    expect(names(recommendTonight(userId, { have: ["鸡蛋", "番茄"] }, new Date("2030-04-09T18:00:00")))).not.toContain(first);
+    expect(names(recommendTonight(userId, { have: ["鸡蛋", "番茄"] }, new Date("2030-04-12T18:00:00")))).toContain(first);
   });
 
   it("被时间上限挡住时说明原因，而不是推荐用不上所选食材的菜", () => {
