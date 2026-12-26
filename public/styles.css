@@ -33,3 +33,31 @@ button,input,textarea{font-family:inherit}
 .finding-red{border-color:#e6c9c3;background:#fdf7f5}
 .finding-red .finding-main strong{color:#a4483a}
 .finding-warn{border-color:#e8dcbd;background:#fdfaf1}
+/* 今晚吃什么 */
+.tonight-panel{margin:0 0 14px;padding:20px;border:1px solid var(--line);border-radius:11px;background:#fff}
+.tonight-panel h2{margin:0;font-size:18px}
+.tonight-intro{margin:5px 0 14px;color:#6c766b;font-size:12px}
+.tonight-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;align-items:start;margin:0 0 10px}
+.tonight-label{padding-top:8px;color:#6c766b;font-size:12px}
+.tonight-chips{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.tonight-chip{min-height:32px;padding:5px 12px;border:1px solid #dbe2d6;border-radius:16px;background:#fff;color:#3f4a3f;font-size:12px;cursor:pointer}
+.tonight-chip:hover{background:#f3f6f0}
+.tonight-chip[aria-pressed=true]{border-color:var(--green);background:var(--green);color:#fff}
+.tonight-chips input{width:150px;min-height:32px;padding:5px 10px;border:1px solid #dbe2d6;border-radius:7px;font-size:12px}
+.tonight-panel .secondary-button{min-height:32px;font-size:12px}
+.tonight-panel .text-button{font-size:12px}
+.tonight-go{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px;color:#6c766b;font-size:12px}
+.tonight-go .primary-button{min-height:40px;padding:9px 22px;font-size:14px}
+.tonight-dishes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:18px}
+.tonight-dish{padding:14px;border:1px solid var(--line);border-radius:9px;background:#fbfcf9}
+.tonight-dish.first{grid-column:1/-1;border-color:#c9d9c3;background:#f1f6ee}
+.tonight-dish h3{margin:3px 0 4px;font-size:15px}
+.tonight-dish.first h3{font-size:22px}
+.tonight-dish p{margin:4px 0;color:#566056;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.tonight-rank{color:var(--green-dark);font-size:12px;font-weight:700}
+.tonight-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+.tonight-method{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.tonight-method ol{margin:8px 0 0;padding-left:20px;color:#3f4a3f;font-size:13px;line-height:1.8}
+.tonight-safety{margin:12px 0 0;color:#6c766b;font-size:12px}
+.tonight-empty{margin:18px 0 10px;font-size:13px;line-height:1.7}
+@media(max-width:620px){.tonight-panel{padding:16px}.tonight-row{grid-template-columns:1fr;gap:4px}.tonight-label{padding-top:0}.tonight-dishes{grid-template-columns:1fr}}

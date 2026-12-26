@@ -19,6 +19,7 @@ export const staticFiles: Record<string, { file: string; type: string }> = {
   "/diaryView.js": { file: "diaryView.js", type: "text/javascript; charset=utf-8" },
   "/recipeImportView.js": { file: "recipeImportView.js", type: "text/javascript; charset=utf-8" },
   "/planAgentViews.js": { file: "planAgentViews.js", type: "text/javascript; charset=utf-8" },
+  "/tonightView.js": { file: "tonightView.js", type: "text/javascript; charset=utf-8" },
 };
 
 export async function serveStaticFile(publicDir: string, pathname: string, response: ServerResponse): Promise<boolean> {

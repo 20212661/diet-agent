@@ -23,6 +23,7 @@ import { handleMealRoutes } from "./routes/meals.js";
 import { handleHouseholdRoutes } from "./routes/household.js";
 import { handleProfileRoutes } from "./routes/profile.js";
 import { handleRecipeImportRoutes } from "./routes/recipes.js";
+import { handleTonightRoutes } from "./routes/tonight.js";
 import { handleWeeklyPlanRoutes } from "./routes/weeklyPlan.js";
 import { executeWebWriteOnce as persistWebWriteOnce } from "./writeOnce.js";
 
@@ -98,6 +99,7 @@ export function createWebServer(options: CreateWebServerOptions): Server {
 
   const routes: RouteHandler[] = [
     handleDashboardRoutes,
+    handleTonightRoutes,
     // 用户菜谱路由先于 weeklyPlan 注册：/api/recipes/mine 等需在其 /api/recipes/:id 兜底前认领
     handleRecipeImportRoutes,
     handleWeeklyPlanRoutes,

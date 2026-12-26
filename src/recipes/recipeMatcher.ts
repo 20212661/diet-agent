@@ -18,6 +18,7 @@ import { isAvailable, isAvailableOn } from "../types/diet.js";
 import { getVerifiedCalories } from "../nutrition/nutritionEstimate.js";
 import { normalizeIngredientId } from "./ingredientTaxonomy.js";
 import { assessFoodSafety } from "./foodSafety.js";
+import { mainIngredientsOf } from "./mainIngredients.js";
 import { resurfaceDismissedWarnings, resurfaceReason } from "./allergenResurface.js";
 import type { DiningMember } from "../services/diningMembers.js";
 
@@ -60,6 +61,9 @@ export interface MatchRecipeOutcome {
   adjustableConditions: string[];
 }
 
+/** 主料全部到位时的得分。 */
+const MAIN_COVERAGE_POINTS = 24;
+
 // ---- 工具函数 ----
 
 /** 规范化食材名称用于模糊匹配 */
@@ -68,13 +72,13 @@ function norm(name: string): string {
 }
 
 /**
- * 判断 available 中是否有能匹配 ingredient 的项。
+ * 判断 available 中是否有同一种食材（不区分形态，口语"蛋用完了"这类状态更新用它）。
  * 与过敏原食材侧（resolveAllergenIds ingredient 模式）同规则：
  * - 两边都有规范 ID 时按 ID 精确匹配（分类表已处理别名/同义词）
  * - 否则子串只允许 ≥2 字且禁止反向（"洋葱"⊇"葱"、"蒜苗"⊇"蒜"这类
  *   单字反向匹配曾把 155+74 条食材误判为"库存已有"）
  */
-export function ingredientMatched(ingredient: string, available: string[]): boolean {
+export function sameIngredientFamily(ingredient: string, available: string[]): boolean {
   const ing = norm(ingredient);
   const ingredientId = normalizeIngredientId(ingredient);
   return available.some((a) => {
@@ -92,14 +96,20 @@ export function ingredientMatched(ingredient: string, available: string[]): bool
 }
 
 /**
- * 常备调料：列进食材是为了过敏判断和备料提示。多数人不会把生抽、料酒录进
- * 库存，若照常计分，每缺一样扣 10 分，有牛肉青椒时反而会推荐白粥。
- * 因此不参与评分与配菜筛选；缺料提示照常显示。
+ * 分类表按过敏口径合并 ID（皮蛋和鸡蛋都是 egg），但做菜时不能互相顶替：
+ * 有排骨做不了蒜泥白肉，有鸡蛋也不等于有皮蛋。做菜匹配时还要求形态一致。
  */
-const PANTRY_SEASONING = /^(生抽|老抽|酱油|蚝油|料酒|香油|芝麻油|辣椒油)/;
+const DISTINCT_FORMS = [/(排骨|肋排|精排)(?!酱|粉)/, /皮蛋|松花蛋/, /咸鸭蛋|咸蛋/, /黄油/, /芝士|奶酪/, /奶油/, /粉条/, /香干|豆干|豆腐干/];
 
-export function withoutPantrySeasonings(ingredients: readonly string[]): string[] {
-  return ingredients.filter((name) => !PANTRY_SEASONING.test(name.trim()));
+function ingredientForm(name: string): number {
+  const text = name.replace(/[（(].*$/, "");
+  return DISTINCT_FORMS.findIndex((pattern) => pattern.test(text));
+}
+
+/** 做菜用的食材匹配：同一种食材，且形态可以直接下锅顶替。 */
+export function ingredientMatched(ingredient: string, available: string[]): boolean {
+  const form = ingredientForm(ingredient);
+  return available.some((name) => ingredientForm(name) === form && (form >= 0 || sameIngredientFamily(ingredient, [name])));
 }
 
 /** 获取快过期的食材名称列表 */
@@ -218,18 +228,25 @@ export function matchRecipesDetailed(input: MatchRecipeInput): MatchRecipeOutcom
       !ingredientMatcher(ing, ownedNames) && ingredientMatcher(ing, shoppingNames)
     );
 
-    score += withoutPantrySeasonings(matchedRequired).length * 8;
+    // 按"主料齐全的比例"计分，而不是逐样加减：逐样扣分时，把葱姜蒜都写全的菜谱
+    // 会因为"缺得多"被压到最后，写得越详细越吃亏。常备调料不计入，但仍提示缺少。
+    const mains = mainIngredientsOf(recipe.ingredients);
+    const matchedMains = mainIngredientsOf(matchedRequired);
+    const missingMainCount = mains.length - matchedMains.length;
+    if (mains.length > 0) score += Math.round((matchedMains.length / mains.length) * MAIN_COVERAGE_POINTS);
+    // 能用掉更多现有主料的菜略优先（上限 3 样，避免又变成"食材写得多就占便宜"）
+    score += Math.min(matchedMains.length, 3) * 4;
+    score -= Math.min(missingMainCount, 4) * 5;
     if (matchedFromOwned.length > 0) {
       reasons.push(`命中库存食材：${matchedFromOwned.join("、")}`);
     }
     if (matchedFromShopping.length > 0) {
       reasons.push(`需从购物清单获取：${matchedFromShopping.join("、")}`);
       // 购物清单食材扣一点分，优先推荐库存已有的菜
-      score -= withoutPantrySeasonings(matchedFromShopping).length * 2;
+      score -= mainIngredientsOf(matchedFromShopping).length * 2;
     }
 
     // 缺少必需食材
-    score -= withoutPantrySeasonings(missing).length * 10;
     if (missing.length > 0) {
       reasons.push(`缺少食材：${missing.join("、")}`);
     }
@@ -238,7 +255,7 @@ export function matchRecipesDetailed(input: MatchRecipeInput): MatchRecipeOutcom
     const matchedOptional = (recipe.optionalIngredients ?? []).filter((ing) =>
       ingredientMatcher(ing, allAvailableNames)
     );
-    score += matchedOptional.length * 3;
+    score += Math.min(matchedOptional.length, 2) * 3;
 
     // primaryProtein 命中
     if (recipe.primaryProtein && ingredientMatcher(recipe.primaryProtein, allAvailableNames)) {
@@ -251,7 +268,7 @@ export function matchRecipesDetailed(input: MatchRecipeInput): MatchRecipeOutcom
     const matchedVeg = (recipe.vegetables ?? []).filter((ing) =>
       ingredientMatcher(ing, allAvailableNames)
     );
-    score += matchedVeg.length * 4;
+    score += Math.min(matchedVeg.length, 2) * 3;
 
     // staples 命中
     const matchedStaples = (recipe.staples ?? []).filter((ing) =>

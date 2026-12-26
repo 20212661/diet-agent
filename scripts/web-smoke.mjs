@@ -77,12 +77,14 @@ function assertStatus(result, expected, label) {
 
 try {
   const initial = await waitForServer();
-  for (const asset of ["/app.js", "/chatController.js", "/recoveryStore.js", "/planDialog.js", "/shoppingView.js", "/cartExperimentView.js"]) {
+  for (const asset of ["/app.js", "/chatController.js", "/recoveryStore.js", "/planDialog.js", "/shoppingView.js", "/cartExperimentView.js", "/tonightView.js"]) {
     const response = await fetch(`${base}${asset}`);
     if (!response.ok || !response.headers.get("content-type")?.includes("javascript")) {
       throw new Error(`Frontend module not served correctly: ${asset}`);
     }
   }
+  const tonight = await (await fetch(`${base}/api/tonight?have=${encodeURIComponent("鸡蛋")}`)).json();
+  if (tonight.dishes?.length !== 3 || !tonight.dishes[0].uses.includes("鸡蛋")) throw new Error("One-click dinner pick failed without a model key");
   const profileId = "web-smoke-profile-123";
   const profile = { updatedAt: initial.profile?.updatedAt ?? "", goal: "maintain", avoidFoods: [], allergies: [], preferences: [], medicalNotes: [] };
   const missingId = await post("/api/profile", profile);
