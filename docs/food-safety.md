@@ -4,6 +4,8 @@
 
 Every ingredient phrase in the recipe seed either maps through explicit aliases to one stable internal ingredient ID or is marked unresolved with a reason. Duplicate IDs and duplicate normalized aliases fail validation, and allergen tags are regenerated from the ingredient list. The validator compares the saved metadata with the taxonomy so seed edits cannot silently leave stale allergen tags behind.
 
+Safety checks read the ingredient list, not the cooking steps. Every allergen-bearing seasoning mentioned in the steps, timeline, or substitution notes must therefore also appear in `ingredients` or `optionalIngredients`; `npm run validate:recipes` fails when one is missing. Common pantry seasonings (soy sauce, oyster sauce, cooking wine, sesame oil, chili oil) count toward allergy checks and missing-ingredient hints, but not toward ranking or side-dish selection, because most users do not record them in inventory.
+
 The known allergen mapping covers the FDA's nine major food allergens: milk, egg, fish, crustacean shellfish, tree nuts, peanut, wheat, soy, and sesame. Gluten is also represented for user-reported gluten restrictions. Ingredient-name restrictions are matched directly as well, so a user can avoid a personally relevant food such as celery even though it is outside the FDA's nine-category labeling list.
 
 Some recipe phrases describe a packaged product or a composite whose ingredients vary by recipe or brand. Those phrases live in `UNRESOLVED_RECIPE_INGREDIENTS` with a reason. When a user has an allergy or avoidance rule, a recipe containing one of these ingredients is held back until its composition can be checked. A new unmapped seed ingredient fails `npm run validate:recipes` until it is mapped or explicitly recorded as unresolved.

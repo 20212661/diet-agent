@@ -233,7 +233,7 @@ describe("菜谱 Schema 与过敏原元数据", () => {
     ]));
     completeSeed[0] = recipe;
     expect(validateRecipeSeed(completeSeed)).toEqual([]);
-    expect(recipe.allergenTags).toEqual(["gluten", "peanut", "shellfish", "wheat"]);
+    expect(recipe.allergenTags).toEqual(["gluten", "peanut", "shellfish", "soy", "wheat"]);
 
     recipe.allergenTags = ["peanut"];
     expect(validateRecipeSeed([recipe]).some((error) => error.includes("allergenTags"))).toBe(true);
@@ -270,6 +270,45 @@ describe("水产类字判定", () => {
         && assessFoodSafety(foods, { allergies: [allergy] }, recipe.allergenTags).status === "clear";
     });
     expect(leaked.map((recipe) => recipe.name)).toEqual([]);
+  });
+});
+
+describe("步骤里的调料必须列进食材", () => {
+  const foodsOf = (recipe: (typeof recipeBook)[number]) => [
+    ...recipe.ingredients, ...(recipe.optionalIngredients ?? []), ...(recipe.vegetables ?? []),
+    ...(recipe.staples ?? []), ...(recipe.primaryProtein ? [recipe.primaryProtein] : []),
+  ];
+
+  // 按步骤字面检查，不依赖校验器自己的扫描。
+  it.each([
+    ["海鲜过敏", /蚝油/], ["大豆过敏", /生抽|老抽|酱油|蚝油/], ["芝麻过敏", /香油|芝麻/], ["鸡蛋过敏", /鸡蛋|蛋液/],
+  ] as const)("全库：%s 放行的菜，步骤里不得用到 %s", (allergy, pattern) => {
+    const leaked = recipeBook.filter((recipe) => pattern.test(recipe.steps.join())
+      && assessFoodSafety(foodsOf(recipe), { allergies: [allergy] }, recipe.allergenTags).status === "clear");
+    expect(leaked.map((recipe) => recipe.name)).toEqual([]);
+  });
+
+  it("校验拒绝只写在步骤里的过敏调料，且不误报同字说法和跨句拼接", () => {
+    const base = structuredClone(seed.find((recipe: { name: string }) => recipe.name === "蒜蓉西兰花"));
+    const withStep = (step: string) => validateRecipeSeed([{ ...base, steps: [...base.steps, step] }])
+      .filter((error) => error.includes("steps use allergens"));
+    expect(withStep("加蚝油半勺。")).toHaveLength(1);
+    expect(withStep("调成酸奶状，外面包上保鲜膜，调味淋油。")).toEqual([]);
+    expect(withStep("放入锅中牛，奶白色时出锅。")).toEqual([]);
+  });
+
+  it("没录常备调料不影响评分，但仍提示缺少", () => {
+    const beef = recipeBook.find((recipe) => recipe.name === "青椒牛肉快炒")!;
+    const run = (names: string[]) => matchRecipesDetailed({
+      recipes: [{ ...beef, updatedAt: "" }],
+      availableIngredients: names.map((name) => ({ name })),
+      shoppingList: [],
+      kitchenProfile: { burners: 2, hasOven: true, hasMicrowave: true, hasRiceCooker: true, cookware: ["炒锅", "平底锅"], maxActiveMinutes: 60, maxTotalMinutes: 120 } as never,
+      feedback: [],
+    } as never).matches[0]!;
+    const without = run(["牛肉", "青椒"]);
+    expect(without.missingIngredients).toEqual(["生抽", "蚝油"]);
+    expect(without.score).toBe(run(["牛肉", "青椒", "生抽", "蚝油"]).score);
   });
 });
 
