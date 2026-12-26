@@ -36,7 +36,8 @@
         "淀粉",
         "蒜末",
         "葱花",
-        "猪油"
+        "猪油",
+        "香油"
       ],
       "optionalIngredients": [],
       "ingredientIds": [
@@ -49,6 +50,7 @@
         "pork_lard",
         "salt",
         "scallion",
+        "sesame_oil",
         "soy_sauce",
         "starch",
         "sugar"
@@ -56,6 +58,7 @@
       "allergenTags": [
         "fish",
         "gluten",
+        "sesame",
         "shellfish",
         "soy",
         "wheat"
@@ -230,11 +233,14 @@
         "香菜",
         "蒜"
       ],
-      "optionalIngredients": [],
+      "optionalIngredients": [
+        "沙拉酱"
+      ],
       "ingredientIds": [
         "beer",
         "cilantro",
         "cooking_wine",
+        "egg",
         "garlic",
         "milk",
         "mustard",
@@ -245,6 +251,7 @@
         "sugar"
       ],
       "allergenTags": [
+        "egg",
         "gluten",
         "milk",
         "shellfish",
@@ -773,14 +780,23 @@
       ],
       "ingredients": [
         "泡发好的海参![海参](./海参.jpeg)",
-        "大葱葱白"
+        "大葱葱白",
+        "蚝油",
+        "生抽"
       ],
       "optionalIngredients": [],
       "ingredientIds": [
+        "oyster_sauce",
         "scallion",
-        "sea_cucumber"
+        "sea_cucumber",
+        "soy_sauce"
       ],
-      "allergenTags": [],
+      "allergenTags": [
+        "gluten",
+        "shellfish",
+        "soy",
+        "wheat"
+      ],
       "vegetables": [
         "大葱葱白"
       ],
@@ -1457,17 +1473,22 @@
         "泡打粉（不加吃着像饼）",
         "鸡蛋"
       ],
-      "optionalIngredients": [],
+      "optionalIngredients": [
+        "坚果"
+      ],
       "ingredientIds": [
         "baking_powder",
         "egg",
         "flour",
-        "milk"
+        "milk",
+        "mixed_nuts"
       ],
       "allergenTags": [
         "egg",
         "gluten",
         "milk",
+        "peanut",
+        "tree_nut",
         "wheat"
       ],
       "vegetables": [],
@@ -3570,7 +3591,9 @@
         "生姜 3-4 片（可选，主要用于去腥提香）",
         "花椒 10 粒（约 1g，可选，提麻香）"
       ],
-      "optionalIngredients": [],
+      "optionalIngredients": [
+        "白芝麻"
+      ],
       "ingredientIds": [
         "chicken_thigh",
         "cooking_oil",
@@ -3581,11 +3604,13 @@
         "peppercorn",
         "salt",
         "scallion",
+        "sesame",
         "soy_sauce",
         "sugar"
       ],
       "allergenTags": [
         "gluten",
+        "sesame",
         "shellfish",
         "soy",
         "wheat"
@@ -4391,11 +4416,13 @@
         "酱油",
         "小米椒",
         "白糖",
-        "姜片"
+        "姜片",
+        "鸡蛋"
       ],
       "optionalIngredients": [],
       "ingredientIds": [
         "bell_pepper",
+        "egg",
         "garlic",
         "ginger",
         "millet",
@@ -4404,6 +4431,7 @@
         "sugar"
       ],
       "allergenTags": [
+        "egg",
         "gluten",
         "soy",
         "wheat"
@@ -5306,17 +5334,29 @@
         "干香菇",
         "姜",
         "葱",
-        "蒜"
+        "蒜",
+        "料酒",
+        "生抽",
+        "老抽",
+        "香油"
       ],
       "optionalIngredients": [],
       "ingredientIds": [
         "chicken_thigh",
+        "cooking_wine",
         "garlic",
         "ginger",
         "scallion",
-        "shiitake"
+        "sesame_oil",
+        "shiitake",
+        "soy_sauce"
       ],
-      "allergenTags": [],
+      "allergenTags": [
+        "gluten",
+        "sesame",
+        "soy",
+        "wheat"
+      ],
       "vegetables": [
         "干香菇",
         "姜",
@@ -6901,12 +6941,14 @@
         "白糖",
         "十三香",
         "食用油",
-        "温水( 40℃ )"
+        "温水( 40℃ )",
+        "白芝麻"
       ],
       "optionalIngredients": [],
       "ingredientIds": [
         "cooking_oil",
         "flour",
+        "sesame",
         "sugar",
         "thirteen_spice",
         "water",
@@ -6914,6 +6956,7 @@
       ],
       "allergenTags": [
         "gluten",
+        "sesame",
         "wheat"
       ],
       "vegetables": [],
@@ -8401,17 +8444,23 @@
         "黄瓜",
         "醋",
         "酱油",
-        "蒜"
+        "蒜",
+        "蚝油",
+        "香油"
       ],
       "optionalIngredients": [],
       "ingredientIds": [
         "cucumber",
         "garlic",
+        "oyster_sauce",
+        "sesame_oil",
         "soy_sauce",
         "vinegar"
       ],
       "allergenTags": [
         "gluten",
+        "sesame",
+        "shellfish",
         "soy",
         "wheat"
       ],

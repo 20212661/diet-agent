@@ -3,7 +3,7 @@ import type { Static } from "typebox";
 import type { AgentToolResult, ToolDefinition, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import * as store from "../store/index.js";
-import { computeIngredientReadiness, matchRecipes, type MatchRecipeResult } from "../recipes/recipeMatcher.js";
+import { computeIngredientReadiness, matchRecipes, withoutPantrySeasonings, type MatchRecipeResult } from "../recipes/recipeMatcher.js";
 import { noteMealPlanToolCall, noteSuggestedRecipes, rejectedRecipeIdsForUser } from "../tasks/taskStateService.js";
 import { assessFoodSafety } from "../recipes/foodSafety.js";
 import { isAvailableOn, type IngredientItem, type EnergyLevel, type WeeklyDayPlan } from "../types/diet.js";
@@ -169,7 +169,7 @@ export const generateWeeklyPlanTool: ToolDefinition<typeof Params> = defineTool(
       const sideCandidates = matches
         .filter((m) => {
           if (m.recipe.id === mainResult!.recipe.id) return false;
-          if (m.missingIngredients.length > 0) return false;
+          if (withoutPantrySeasonings(m.missingIngredients).length > 0) return false;
           if (!mealFitsTimeLimits(mainResult!.recipe, m.recipe, kitchen)) return false;
           return true;
         })

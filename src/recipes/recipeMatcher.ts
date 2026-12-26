@@ -91,6 +91,17 @@ export function ingredientMatched(ingredient: string, available: string[]): bool
   });
 }
 
+/**
+ * 常备调料：列进食材是为了过敏判断和备料提示。多数人不会把生抽、料酒录进
+ * 库存，若照常计分，每缺一样扣 10 分，有牛肉青椒时反而会推荐白粥。
+ * 因此不参与评分与配菜筛选；缺料提示照常显示。
+ */
+const PANTRY_SEASONING = /^(生抽|老抽|酱油|蚝油|料酒|香油|芝麻油|辣椒油)/;
+
+export function withoutPantrySeasonings(ingredients: readonly string[]): string[] {
+  return ingredients.filter((name) => !PANTRY_SEASONING.test(name.trim()));
+}
+
 /** 获取快过期的食材名称列表 */
 function getExpiringNames(items: IngredientItem[]): string[] {
   return items.filter((item) => item.expiresSoon).map((item) => item.name);
@@ -207,18 +218,18 @@ export function matchRecipesDetailed(input: MatchRecipeInput): MatchRecipeOutcom
       !ingredientMatcher(ing, ownedNames) && ingredientMatcher(ing, shoppingNames)
     );
 
-    score += matchedRequired.length * 8;
+    score += withoutPantrySeasonings(matchedRequired).length * 8;
     if (matchedFromOwned.length > 0) {
       reasons.push(`命中库存食材：${matchedFromOwned.join("、")}`);
     }
     if (matchedFromShopping.length > 0) {
       reasons.push(`需从购物清单获取：${matchedFromShopping.join("、")}`);
       // 购物清单食材扣一点分，优先推荐库存已有的菜
-      score -= matchedFromShopping.length * 2;
+      score -= withoutPantrySeasonings(matchedFromShopping).length * 2;
     }
 
     // 缺少必需食材
-    score -= missing.length * 10;
+    score -= withoutPantrySeasonings(missing).length * 10;
     if (missing.length > 0) {
       reasons.push(`缺少食材：${missing.join("、")}`);
     }

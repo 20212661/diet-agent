@@ -463,6 +463,25 @@ describe("做饭与周计划工具", () => {
     expect(text).not.toContain("主动操作约 15 分钟");
   });
 
+  it("只缺常备调料的菜仍可作为配菜，并列入需要购买", async () => {
+    const userId = freshUser("plan_side_seasoning");
+    store.clearUserData(userId);
+    baseKitchen(userId, { burners: 2, maxActiveMinutes: 60, maxTotalMinutes: 120 });
+    const pick = (name: string) => store.getRecipeBook().find((recipe) => recipe.name === name)!;
+    const recipeBookSpy = vi.spyOn(store, "getRecipeBookForUser").mockReturnValue([pick("青椒牛肉快炒"), pick("蒜蓉油麦菜")]);
+    try {
+      const result = await generateCookingPlanTool.execute(
+        "test-side-seasoning", { userId, availableIngredients: ["牛肉", "青椒", "油麦菜", "蒜"], timeLimitMinutes: 60 },
+        undefined, undefined, EMPTY_EXTENSION_CONTEXT,
+      );
+      const details = result.details as { selectedRecipes: unknown[]; missingIngredients: string[] };
+      expect(details.selectedRecipes).toHaveLength(2);
+      expect(details.missingIngredients).toEqual(["生抽", "蚝油"]);
+    } finally {
+      recipeBookSpy.mockRestore();
+    }
+  });
+
   it("无输入时仍能生成做饭计划", async () => {
     const userId = freshUser("plan_empty");
     store.clearUserData(userId);

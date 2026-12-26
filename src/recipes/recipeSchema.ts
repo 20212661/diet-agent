@@ -4,6 +4,8 @@ import type { RecipeBookItem } from "./recipeBook.js";
 import {
   deriveRecipeIngredientMetadata,
   normalizeIngredientId,
+  resolveAllergenIds,
+  resolvePossibleAllergenIds,
   UNRESOLVED_RECIPE_INGREDIENTS,
   validateIngredientTaxonomy,
 } from "./ingredientTaxonomy.js";
@@ -80,6 +82,33 @@ const applianceStepTerms: Record<string, readonly string[]> = {
   stove: ["锅", "煎", "炒", "煮", "炖", "焯"],
 };
 
+/** 步骤里与食材名碰巧同字的说法，扫描前剔除。 */
+const STEP_TEXT_LOOKALIKES = /外面包上|酸奶状|调味淋|饺子皮/g;
+
+/**
+ * 步骤用到、食材列表却推不出的过敏原。安全判断只看食材列表，调料只写在步骤里
+ * （"加生抽 1 勺、蚝油半勺"）就会漏拦，所以数据必须把它们列进食材。
+ */
+function allergensOnlyInSteps(recipe: Partial<RecipeBookItem>, ingredients: readonly string[]): string[] {
+  // 逐短句解析：分类表匹配前会去掉标点，整段传入会把相邻句子的字拼成食材名。
+  const phrases = [recipe.steps, recipe.timeline, recipe.lowEnergySwap, recipe.weekendPrep, recipe.freezerReuse]
+    .flat()
+    .filter((line): line is string => typeof line === "string")
+    .flatMap((line) => line
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(STEP_TEXT_LOOKALIKES, "")
+      .split(/[\s，。、；：,.;:（）()+/]+/))
+    .filter(Boolean);
+  const listed = new Set([
+    ...resolveAllergenIds(ingredients, "ingredient"),
+    ...resolvePossibleAllergenIds(ingredients, "ingredient"),
+  ]);
+  return [...new Set([
+    ...resolveAllergenIds(phrases, "ingredient"),
+    ...resolvePossibleAllergenIds(phrases, "ingredient"),
+  ])].filter((allergen) => !listed.has(allergen));
+}
+
 export function validateRecipeSeed(value: unknown): string[] {
   const errors = [
     ...validateIngredientTaxonomy(),
@@ -129,6 +158,10 @@ export function validateRecipeSeed(value: unknown): string[] {
       }
       if (JSON.stringify(recipe.allergenTags) !== JSON.stringify(expected.allergenTags)) {
         errors.push(`${label}: allergenTags are incomplete or stale`);
+      }
+      const unlisted = allergensOnlyInSteps(recipe, ingredients);
+      if (unlisted.length > 0) {
+        errors.push(`${label}: steps use allergens missing from ingredients: ${unlisted.join(", ")}`);
       }
     }
   }

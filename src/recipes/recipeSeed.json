@@ -18,7 +18,9 @@
     ],
     "ingredients": [
       "鸡腿",
-      "土豆"
+      "土豆",
+      "生抽",
+      "蚝油"
     ],
     "optionalIngredients": [
       "洋葱",
@@ -82,9 +84,16 @@
       "chicken",
       "chicken_thigh",
       "onion",
-      "potato"
+      "oyster_sauce",
+      "potato",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "oven_fish_vegetables",
@@ -109,7 +118,8 @@
     "optionalIngredients": [
       "蘑菇",
       "芦笋",
-      "土豆"
+      "土豆",
+      "料酒"
     ],
     "primaryProtein": "鱼肉",
     "vegetables": [
@@ -168,12 +178,15 @@
     "ingredientIds": [
       "asparagus",
       "broccoli",
+      "cooking_wine",
       "fish",
       "mushroom",
       "potato"
     ],
     "allergenTags": [
-      "fish"
+      "fish",
+      "gluten",
+      "wheat"
     ]
   },
   {
@@ -195,9 +208,12 @@
     ],
     "ingredients": [
       "西兰花",
-      "蒜"
+      "蒜",
+      "生抽"
     ],
-    "optionalIngredients": [],
+    "optionalIngredients": [
+      "芝麻酱"
+    ],
     "primaryProtein": "",
     "vegetables": [
       "西兰花"
@@ -245,9 +261,16 @@
     "proteinLevel": "low",
     "ingredientIds": [
       "broccoli",
-      "garlic"
+      "garlic",
+      "sesame_paste",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "sesame",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "tomato_egg_noodle",
@@ -270,10 +293,12 @@
     "ingredients": [
       "番茄",
       "鸡蛋",
-      "面条"
+      "面条",
+      "生抽"
     ],
     "optionalIngredients": [
-      "青菜"
+      "青菜",
+      "香油"
     ],
     "primaryProtein": "鸡蛋",
     "vegetables": [
@@ -330,6 +355,8 @@
     "proteinLevel": "medium",
     "ingredientIds": [
       "egg",
+      "sesame_oil",
+      "soy_sauce",
       "tomato",
       "vegetables",
       "wheat_noodle"
@@ -337,6 +364,8 @@
     "allergenTags": [
       "egg",
       "gluten",
+      "sesame",
+      "soy",
       "wheat"
     ]
   },
@@ -360,7 +389,9 @@
     ],
     "ingredients": [
       "豆腐",
-      "青菜"
+      "青菜",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "鸡蛋",
@@ -420,12 +451,17 @@
     "ingredientIds": [
       "egg",
       "mushroom",
+      "sesame_oil",
+      "soy_sauce",
       "tofu",
       "vegetables"
     ],
     "allergenTags": [
       "egg",
-      "soy"
+      "gluten",
+      "sesame",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -447,7 +483,9 @@
     ],
     "ingredients": [
       "牛肉",
-      "青椒"
+      "青椒",
+      "生抽",
+      "蚝油"
     ],
     "optionalIngredients": [
       "洋葱"
@@ -502,9 +540,16 @@
     "ingredientIds": [
       "beef",
       "bell_pepper",
-      "onion"
+      "onion",
+      "oyster_sauce",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "chicken_vegetable_bake",
@@ -525,11 +570,13 @@
     ],
     "ingredients": [
       "鸡胸肉",
-      "西兰花"
+      "西兰花",
+      "生抽"
     ],
     "optionalIngredients": [
       "小番茄",
-      "蘑菇"
+      "蘑菇",
+      "蚝油"
     ],
     "primaryProtein": "鸡肉",
     "vegetables": [
@@ -588,9 +635,16 @@
       "chicken",
       "chicken_breast",
       "mushroom",
+      "oyster_sauce",
+      "soy_sauce",
       "tomato"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "beef_onion_rice_bowl",
@@ -612,7 +666,10 @@
     ],
     "ingredients": [
       "肥牛卷",
-      "洋葱"
+      "洋葱",
+      "生抽",
+      "蚝油",
+      "料酒"
     ],
     "optionalIngredients": [
       "鸡蛋"
@@ -670,12 +727,19 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "beef",
+      "cooking_wine",
       "egg",
       "onion",
-      "rice"
+      "oyster_sauce",
+      "rice",
+      "soy_sauce"
     ],
     "allergenTags": [
-      "egg"
+      "egg",
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -699,7 +763,9 @@
     "ingredients": [
       "虾仁",
       "鸡蛋",
-      "豆腐"
+      "豆腐",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "葱"
@@ -752,15 +818,19 @@
     "freezerReuse": "虾仁冷冻保鲜，用时不解冻直接炒至变色。",
     "proteinLevel": "high",
     "ingredientIds": [
+      "cooking_wine",
       "egg",
       "scallion",
       "shrimp_meat",
+      "soy_sauce",
       "tofu"
     ],
     "allergenTags": [
       "egg",
+      "gluten",
       "shellfish",
-      "soy"
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -956,7 +1026,9 @@
     ],
     "ingredients": [
       "冷冻饺子",
-      "青菜"
+      "青菜",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "鸡蛋",
@@ -1017,6 +1089,8 @@
       "dumpling_wrapper",
       "egg",
       "seaweed",
+      "sesame_oil",
+      "soy_sauce",
       "vegetables",
       "wheat_wrapper",
       "wonton"
@@ -1024,6 +1098,8 @@
     "allergenTags": [
       "egg",
       "gluten",
+      "sesame",
+      "soy",
       "wheat"
     ]
   },
@@ -1048,7 +1124,9 @@
       "maintain"
     ],
     "ingredients": [
-      "鸡蛋"
+      "鸡蛋",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "虾仁",
@@ -1105,13 +1183,18 @@
     "ingredientIds": [
       "egg",
       "scallion",
+      "sesame_oil",
       "shrimp_meat",
+      "soy_sauce",
       "tofu"
     ],
     "allergenTags": [
       "egg",
+      "gluten",
+      "sesame",
       "shellfish",
-      "soy"
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -1134,7 +1217,10 @@
     "ingredients": [
       "五花肉",
       "洋葱",
-      "鸡蛋"
+      "鸡蛋",
+      "生抽",
+      "老抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "香菇",
@@ -1196,15 +1282,20 @@
     "freezerReuse": "整份分装冷冻，微波加热直接浇饭。",
     "proteinLevel": "high",
     "ingredientIds": [
+      "cooking_wine",
       "egg",
       "onion",
       "pork",
       "rice",
       "shiitake",
+      "soy_sauce",
       "vegetables"
     ],
     "allergenTags": [
-      "egg"
+      "egg",
+      "gluten",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -1224,7 +1315,10 @@
       "healthier_eating"
     ],
     "ingredients": [
-      "鸡腿"
+      "鸡腿",
+      "生抽",
+      "老抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "姜",
@@ -1280,11 +1374,17 @@
     "ingredientIds": [
       "chicken",
       "chicken_thigh",
+      "cooking_wine",
       "ginger",
       "scallion",
+      "soy_sauce",
       "star_anise"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "stir_fry_noodle",
@@ -1306,7 +1406,9 @@
     "ingredients": [
       "面条",
       "青菜",
-      "胡萝卜"
+      "胡萝卜",
+      "生抽",
+      "老抽"
     ],
     "optionalIngredients": [
       "鸡蛋",
@@ -1371,12 +1473,14 @@
       "carrot",
       "egg",
       "pork",
+      "soy_sauce",
       "vegetables",
       "wheat_noodle"
     ],
     "allergenTags": [
       "egg",
       "gluten",
+      "soy",
       "wheat"
     ]
   },
@@ -1399,7 +1503,8 @@
     ],
     "ingredients": [
       "米饭",
-      "鸡蛋"
+      "鸡蛋",
+      "生抽"
     ],
     "optionalIngredients": [
       "葱花",
@@ -1465,10 +1570,14 @@
       "ham",
       "pea",
       "rice",
-      "scallion"
+      "scallion",
+      "soy_sauce"
     ],
     "allergenTags": [
-      "egg"
+      "egg",
+      "gluten",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -1491,7 +1600,9 @@
     ],
     "ingredients": [
       "蘑菇",
-      "鸡蛋"
+      "鸡蛋",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "紫菜",
@@ -1551,12 +1662,17 @@
       "egg",
       "mushroom",
       "seaweed",
+      "sesame_oil",
+      "soy_sauce",
       "tofu",
       "vegetables"
     ],
     "allergenTags": [
       "egg",
-      "soy"
+      "gluten",
+      "sesame",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -1907,7 +2023,10 @@
       "maintain"
     ],
     "ingredients": [
-      "鸡腿"
+      "鸡腿",
+      "生抽",
+      "蚝油",
+      "料酒"
     ],
     "optionalIngredients": [],
     "primaryProtein": "鸡肉",
@@ -1951,9 +2070,17 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "chicken",
-      "chicken_thigh"
+      "chicken_thigh",
+      "cooking_wine",
+      "oyster_sauce",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "tomato_tofu_stew",
@@ -1975,7 +2102,9 @@
     ],
     "ingredients": [
       "番茄",
-      "豆腐"
+      "豆腐",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "鸡蛋",
@@ -2034,13 +2163,18 @@
     "proteinLevel": "medium",
     "ingredientIds": [
       "egg",
+      "sesame_oil",
+      "soy_sauce",
       "tofu",
       "tomato",
       "vegetables"
     ],
     "allergenTags": [
       "egg",
-      "soy"
+      "gluten",
+      "sesame",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -2063,7 +2197,9 @@
     "ingredients": [
       "牛肉",
       "土豆",
-      "胡萝卜"
+      "胡萝卜",
+      "生抽",
+      "蚝油"
     ],
     "optionalIngredients": [
       "洋葱",
@@ -2127,9 +2263,16 @@
       "carrot",
       "mushroom",
       "onion",
-      "potato"
+      "oyster_sauce",
+      "potato",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "steamed_seabass",
@@ -2151,7 +2294,8 @@
     "ingredients": [
       "鲈鱼",
       "葱",
-      "姜"
+      "姜",
+      "料酒"
     ],
     "optionalIngredients": [
       "红椒"
@@ -2207,13 +2351,16 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "bell_pepper",
+      "cooking_wine",
       "fish",
       "ginger",
       "perch",
       "scallion"
     ],
     "allergenTags": [
-      "fish"
+      "fish",
+      "gluten",
+      "wheat"
     ]
   },
   {
@@ -2232,7 +2379,10 @@
       "budget"
     ],
     "ingredients": [
-      "带鱼"
+      "带鱼",
+      "生抽",
+      "老抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "姜",
@@ -2285,14 +2435,19 @@
     "freezerReuse": "带鱼冷冻保存，煎前擦干水分。",
     "proteinLevel": "high",
     "ingredientIds": [
+      "cooking_wine",
       "fish",
       "garlic",
       "ginger",
       "hairtail",
-      "scallion"
+      "scallion",
+      "soy_sauce"
     ],
     "allergenTags": [
-      "fish"
+      "fish",
+      "gluten",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -2313,7 +2468,8 @@
     ],
     "ingredients": [
       "大虾",
-      "番茄酱"
+      "番茄酱",
+      "生抽"
     ],
     "optionalIngredients": [
       "蒜",
@@ -2371,10 +2527,14 @@
       "prawn",
       "scallion",
       "shrimp_meat",
+      "soy_sauce",
       "tomato_paste"
     ],
     "allergenTags": [
-      "shellfish"
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -2395,7 +2555,8 @@
       "muscle_gain"
     ],
     "ingredients": [
-      "基围虾"
+      "基围虾",
+      "料酒"
     ],
     "optionalIngredients": [
       "姜",
@@ -2451,6 +2612,7 @@
     "freezerReuse": "冷冻虾直接煮，多煮 1 分钟。",
     "proteinLevel": "high",
     "ingredientIds": [
+      "cooking_wine",
       "garlic",
       "ginger",
       "prawn",
@@ -2483,7 +2645,8 @@
     "ingredients": [
       "大虾",
       "粉丝",
-      "蒜"
+      "蒜",
+      "生抽"
     ],
     "optionalIngredients": [
       "红椒",
@@ -2547,10 +2710,14 @@
       "glass_noodles",
       "prawn",
       "scallion",
-      "shrimp_meat"
+      "shrimp_meat",
+      "soy_sauce"
     ],
     "allergenTags": [
-      "shellfish"
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -2573,7 +2740,8 @@
     ],
     "ingredients": [
       "花蛤",
-      "豆腐"
+      "豆腐",
+      "香油"
     ],
     "optionalIngredients": [
       "姜",
@@ -2633,9 +2801,11 @@
       "ginger",
       "mushroom",
       "scallion",
+      "sesame_oil",
       "tofu"
     ],
     "allergenTags": [
+      "sesame",
       "shellfish",
       "soy"
     ]
@@ -2659,7 +2829,9 @@
     ],
     "ingredients": [
       "鱿鱼",
-      "芹菜"
+      "芹菜",
+      "生抽",
+      "蚝油"
     ],
     "optionalIngredients": [
       "蒜",
@@ -2714,10 +2886,15 @@
       "bell_pepper",
       "celery",
       "garlic",
+      "oyster_sauce",
+      "soy_sauce",
       "squid"
     ],
     "allergenTags": [
-      "shellfish"
+      "gluten",
+      "shellfish",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -2740,7 +2917,9 @@
     ],
     "ingredients": [
       "龙利鱼",
-      "番茄"
+      "番茄",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "豆腐",
@@ -2799,16 +2978,20 @@
     "freezerReuse": "龙利鱼柳冷冻，用时不解冻直接煮（多煮 2 分钟）。",
     "proteinLevel": "high",
     "ingredientIds": [
+      "cooking_wine",
       "enoki",
       "fish",
       "garlic",
       "sole",
+      "soy_sauce",
       "tofu",
       "tomato"
     ],
     "allergenTags": [
       "fish",
-      "soy"
+      "gluten",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -2829,7 +3012,9 @@
     "ingredients": [
       "五花肉",
       "蒜苗",
-      "青椒"
+      "青椒",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "洋葱",
@@ -2886,6 +3071,7 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "bell_pepper",
+      "cooking_wine",
       "garlic_sprout",
       "onion",
       "pork",
@@ -2914,7 +3100,10 @@
     ],
     "ingredients": [
       "猪里脊",
-      "番茄酱"
+      "番茄酱",
+      "生抽",
+      "料酒",
+      "面粉"
     ],
     "optionalIngredients": [
       "淀粉",
@@ -2967,13 +3156,19 @@
     "freezerReuse": "",
     "proteinLevel": "high",
     "ingredientIds": [
+      "cooking_wine",
+      "flour",
       "pork",
       "sesame",
+      "soy_sauce",
       "starch",
       "tomato_paste"
     ],
     "allergenTags": [
-      "sesame"
+      "gluten",
+      "sesame",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -2994,7 +3189,8 @@
     ],
     "ingredients": [
       "茄子",
-      "猪肉末"
+      "猪肉末",
+      "生抽"
     ],
     "optionalIngredients": [
       "蒜",
@@ -3081,7 +3277,9 @@
       "猪里脊",
       "木耳",
       "胡萝卜",
-      "青椒"
+      "青椒",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "笋",
@@ -3143,6 +3341,7 @@
       "bamboo_shoot",
       "bell_pepper",
       "carrot",
+      "cooking_wine",
       "garlic",
       "ginger",
       "pork",
@@ -3173,7 +3372,10 @@
     ],
     "ingredients": [
       "排骨",
-      "土豆"
+      "土豆",
+      "生抽",
+      "老抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "胡萝卜",
@@ -3231,12 +3433,18 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "carrot",
+      "cooking_wine",
       "ginger",
       "pork",
       "potato",
+      "soy_sauce",
       "star_anise"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "garlic_pork_belly",
@@ -3256,7 +3464,9 @@
     ],
     "ingredients": [
       "五花肉",
-      "蒜"
+      "蒜",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "黄瓜",
@@ -3311,12 +3521,18 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "cooking_oil",
+      "cooking_wine",
       "cucumber",
       "garlic",
       "pork",
-      "scallion"
+      "scallion",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "honey_char_siu",
@@ -3420,7 +3636,9 @@
     "ingredients": [
       "五花肉",
       "白菜",
-      "粉条"
+      "粉条",
+      "生抽",
+      "老抽"
     ],
     "optionalIngredients": [
       "土豆",
@@ -3483,12 +3701,15 @@
       "cabbage",
       "pork",
       "potato",
+      "soy_sauce",
       "star_anise",
       "starch_noodles",
       "tofu"
     ],
     "allergenTags": [
-      "soy"
+      "gluten",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -3510,7 +3731,9 @@
     "ingredients": [
       "鸡胸肉",
       "花生",
-      "干辣椒"
+      "干辣椒",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "黄瓜",
@@ -3570,13 +3793,18 @@
       "chicken",
       "chicken_breast",
       "chili",
+      "cooking_wine",
       "cucumber",
       "peanut",
       "peppercorn",
-      "scallion"
+      "scallion",
+      "soy_sauce"
     ],
     "allergenTags": [
-      "peanut"
+      "gluten",
+      "peanut",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -3596,13 +3824,16 @@
       "muscle_gain"
     ],
     "ingredients": [
-      "鸡腿"
+      "鸡腿",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "花生",
       "葱",
       "香菜",
-      "黄瓜"
+      "黄瓜",
+      "芝麻酱"
     ],
     "primaryProtein": "鸡肉",
     "vegetables": [
@@ -3655,12 +3886,19 @@
       "chicken",
       "chicken_thigh",
       "cilantro",
+      "cooking_wine",
       "cucumber",
       "peanut",
-      "scallion"
+      "scallion",
+      "sesame_paste",
+      "soy_sauce"
     ],
     "allergenTags": [
-      "peanut"
+      "gluten",
+      "peanut",
+      "sesame",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -3772,7 +4010,9 @@
     ],
     "ingredients": [
       "鸡翅",
-      "可乐"
+      "可乐",
+      "老抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "姜",
@@ -3831,6 +4071,7 @@
       "chicken",
       "chicken_wing",
       "cola",
+      "cooking_wine",
       "ginger",
       "scallion",
       "soy_sauce"
@@ -3860,7 +4101,9 @@
     "ingredients": [
       "鸡腿",
       "干香菇",
-      "红枣"
+      "红枣",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "枸杞",
@@ -3914,12 +4157,18 @@
     "ingredientIds": [
       "chicken",
       "chicken_thigh",
+      "cooking_wine",
       "ginger",
       "goji",
       "red_date",
-      "shiitake"
+      "shiitake",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "lemon_chicken",
@@ -3940,7 +4189,8 @@
     ],
     "ingredients": [
       "鸡胸肉",
-      "柠檬"
+      "柠檬",
+      "生抽"
     ],
     "optionalIngredients": [
       "蒜",
@@ -3998,9 +4248,14 @@
       "chicken_breast",
       "garlic",
       "honey",
-      "lemon"
+      "lemon",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "white_cut_chicken",
@@ -4021,7 +4276,8 @@
     "ingredients": [
       "三黄鸡",
       "姜",
-      "葱"
+      "葱",
+      "料酒"
     ],
     "optionalIngredients": [
       "黄栀子"
@@ -4076,12 +4332,16 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "chicken",
+      "cooking_wine",
       "gardenia",
       "ginger",
       "scallion",
       "whole_chicken"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "wheat"
+    ]
   },
   {
     "id": "beer_duck",
@@ -4101,7 +4361,10 @@
     "ingredients": [
       "鸭肉",
       "啤酒",
-      "土豆"
+      "土豆",
+      "生抽",
+      "老抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "青椒",
@@ -4161,14 +4424,18 @@
     "ingredientIds": [
       "beer",
       "bell_pepper",
+      "cooking_wine",
       "duck",
       "garlic",
       "ginger",
       "potato",
+      "soy_sauce",
       "star_anise"
     ],
     "allergenTags": [
-      "gluten"
+      "gluten",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -4191,12 +4458,15 @@
     ],
     "ingredients": [
       "黄瓜",
-      "蒜"
+      "蒜",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "辣椒",
       "香菜",
-      "花生"
+      "花生",
+      "辣椒油"
     ],
     "primaryProtein": "",
     "vegetables": [
@@ -4242,13 +4512,20 @@
     "proteinLevel": "low",
     "ingredientIds": [
       "chili",
+      "chili_oil",
       "cilantro",
       "cucumber",
       "garlic",
-      "peanut"
+      "peanut",
+      "sesame_oil",
+      "soy_sauce"
     ],
     "allergenTags": [
-      "peanut"
+      "gluten",
+      "peanut",
+      "sesame",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -4272,7 +4549,10 @@
     "ingredients": [
       "黑木耳",
       "蒜",
-      "红椒"
+      "红椒",
+      "生抽",
+      "香油",
+      "辣椒油"
     ],
     "optionalIngredients": [
       "香菜",
@@ -4328,14 +4608,21 @@
     "proteinLevel": "low",
     "ingredientIds": [
       "bell_pepper",
+      "chili_oil",
       "cilantro",
       "garlic",
       "onion",
       "peanut",
+      "sesame_oil",
+      "soy_sauce",
       "wood_ear"
     ],
     "allergenTags": [
-      "peanut"
+      "gluten",
+      "peanut",
+      "sesame",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -4448,7 +4735,8 @@
     "ingredients": [
       "茄子",
       "土豆",
-      "青椒"
+      "青椒",
+      "生抽"
     ],
     "optionalIngredients": [
       "蒜",
@@ -4506,9 +4794,14 @@
       "eggplant",
       "garlic",
       "potato",
-      "scallion"
+      "scallion",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "dry_fried_green_beans",
@@ -4527,7 +4820,8 @@
     ],
     "ingredients": [
       "四季豆",
-      "肉末"
+      "肉末",
+      "生抽"
     ],
     "optionalIngredients": [
       "蒜",
@@ -4583,9 +4877,14 @@
       "garlic",
       "green_beans",
       "pork",
+      "soy_sauce",
       "zhacai"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "garlic_lettuce",
@@ -4606,7 +4905,8 @@
     ],
     "ingredients": [
       "油麦菜",
-      "蒜"
+      "蒜",
+      "生抽"
     ],
     "optionalIngredients": [
       "干辣椒"
@@ -4661,9 +4961,14 @@
     "ingredientIds": [
       "chili",
       "garlic",
-      "lettuce"
+      "lettuce",
+      "soy_sauce"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "vinegar_cabbage",
@@ -4685,7 +4990,8 @@
     "ingredients": [
       "白菜",
       "干辣椒",
-      "醋"
+      "醋",
+      "生抽"
     ],
     "optionalIngredients": [
       "蒜",
@@ -4745,9 +5051,14 @@
       "garlic",
       "peppercorn",
       "scallion",
+      "soy_sauce",
       "vinegar"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "soy",
+      "wheat"
+    ]
   },
   {
     "id": "scallion_braised_tofu",
@@ -4768,7 +5079,9 @@
     ],
     "ingredients": [
       "豆腐",
-      "大葱"
+      "大葱",
+      "生抽",
+      "老抽"
     ],
     "optionalIngredients": [
       "蒜",
@@ -4825,11 +5138,14 @@
     "ingredientIds": [
       "garlic",
       "scallion",
+      "soy_sauce",
       "tofu",
       "wood_ear"
     ],
     "allergenTags": [
-      "soy"
+      "gluten",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -4944,11 +5260,13 @@
     ],
     "ingredients": [
       "面条",
-      "葱"
+      "葱",
+      "生抽"
     ],
     "optionalIngredients": [
       "猪油",
-      "青菜"
+      "青菜",
+      "香油"
     ],
     "primaryProtein": "",
     "vegetables": [
@@ -5003,11 +5321,15 @@
     "ingredientIds": [
       "pork_lard",
       "scallion",
+      "sesame_oil",
+      "soy_sauce",
       "vegetables",
       "wheat_noodle"
     ],
     "allergenTags": [
       "gluten",
+      "sesame",
+      "soy",
       "wheat"
     ]
   },
@@ -5123,7 +5445,9 @@
     "ingredients": [
       "冷冻馄饨",
       "紫菜",
-      "虾皮"
+      "虾皮",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "葱",
@@ -5187,13 +5511,17 @@
       "egg",
       "scallion",
       "seaweed",
+      "sesame_oil",
+      "soy_sauce",
       "wheat_wrapper",
       "wonton"
     ],
     "allergenTags": [
       "egg",
       "gluten",
+      "sesame",
       "shellfish",
+      "soy",
       "wheat"
     ]
   },
@@ -5216,7 +5544,8 @@
     "ingredients": [
       "米饭",
       "鸡蛋",
-      "番茄酱"
+      "番茄酱",
+      "生抽"
     ],
     "optionalIngredients": [
       "火腿",
@@ -5276,11 +5605,15 @@
       "egg",
       "ham",
       "rice",
+      "soy_sauce",
       "tomato_paste",
       "青豆_豌豆"
     ],
     "allergenTags": [
-      "egg"
+      "egg",
+      "gluten",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -5301,7 +5634,9 @@
     "ingredients": [
       "牛腩",
       "番茄",
-      "面条"
+      "面条",
+      "生抽",
+      "料酒"
     ],
     "optionalIngredients": [
       "洋葱",
@@ -5360,14 +5695,17 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "beef",
+      "cooking_wine",
       "ginger",
       "onion",
       "potato",
+      "soy_sauce",
       "tomato",
       "wheat_noodle"
     ],
     "allergenTags": [
       "gluten",
+      "soy",
       "wheat"
     ]
   },
@@ -5391,7 +5729,9 @@
     ],
     "ingredients": [
       "紫菜",
-      "鸡蛋"
+      "鸡蛋",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "虾皮",
@@ -5450,12 +5790,17 @@
       "egg",
       "scallion",
       "seaweed",
+      "sesame_oil",
+      "soy_sauce",
       "tofu"
     ],
     "allergenTags": [
       "egg",
+      "gluten",
+      "sesame",
       "shellfish",
-      "soy"
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -5559,7 +5904,9 @@
     "ingredients": [
       "剩米饭",
       "鸡蛋",
-      "青菜"
+      "青菜",
+      "生抽",
+      "香油"
     ],
     "optionalIngredients": [
       "胡萝卜",
@@ -5623,11 +5970,17 @@
       "egg",
       "ginger",
       "rice",
+      "sesame_oil",
       "shiitake",
+      "soy_sauce",
       "vegetables"
     ],
     "allergenTags": [
-      "egg"
+      "egg",
+      "gluten",
+      "sesame",
+      "soy",
+      "wheat"
     ]
   },
   {
@@ -5649,7 +6002,8 @@
     "ingredients": [
       "排骨",
       "甜玉米",
-      "胡萝卜"
+      "胡萝卜",
+      "料酒"
     ],
     "optionalIngredients": [
       "红枣",
@@ -5705,13 +6059,17 @@
     "proteinLevel": "high",
     "ingredientIds": [
       "carrot",
+      "cooking_wine",
       "corn",
       "ginger",
       "goji",
       "pork",
       "red_date"
     ],
-    "allergenTags": []
+    "allergenTags": [
+      "gluten",
+      "wheat"
+    ]
   },
   {
     "id": "egg_sandwich",
@@ -5738,7 +6096,7 @@
       "番茄",
       "芝士片",
       "蛋黄酱",
-      "火腿"
+      "火腿片"
     ],
     "primaryProtein": "鸡蛋",
     "vegetables": [
@@ -5791,7 +6149,7 @@
     "ingredientIds": [
       "bread",
       "egg",
-      "ham",
+      "htc_ham",
       "lettuce",
       "mayonnaise",
       "milk",

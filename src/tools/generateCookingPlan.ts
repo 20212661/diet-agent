@@ -3,7 +3,7 @@ import type { Static } from "typebox";
 import type { ToolDefinition, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import * as store from "../store/index.js";
-import { matchRecipesDetailed, type MatchRecipeResult } from "../recipes/recipeMatcher.js";
+import { matchRecipesDetailed, withoutPantrySeasonings, type MatchRecipeResult } from "../recipes/recipeMatcher.js";
 import { noteSuggestedRecipes, rejectedRecipeIdsForUser } from "../tasks/taskStateService.js";
 import { isAvailable, type IngredientItem, type RecipeRecord } from "../types/diet.js";
 import { recipeBlockReason } from "../recipes/executionConstraints.js";
@@ -113,7 +113,7 @@ export const generateCookingPlanTool: ToolDefinition<typeof Params> = defineTool
       const sideCandidates = matches
         .filter((m) => {
           if (m.recipe.id === mainResult!.recipe.id) return false;
-          if (m.missingIngredients.length > 0) return false;
+          if (withoutPantrySeasonings(m.missingIngredients).length > 0) return false;
           if (!mealFitsTimeLimits(mainResult!.recipe, m.recipe, { ...kitchen, maxActiveMinutes: Math.min(timeLimit, kitchen.maxActiveMinutes) })) return false;
           return true;
         })
