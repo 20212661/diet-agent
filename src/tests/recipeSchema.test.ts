@@ -10,6 +10,7 @@ import {
 } from "../recipes/ingredientTaxonomy.js";
 import { validateRecipeSeed } from "../recipes/recipeSchema.js";
 import { assessFoodSafety } from "../recipes/foodSafety.js";
+import { recipeBook } from "../recipes/recipeBook.js";
 import { matchRecipesDetailed } from "../recipes/recipeMatcher.js";
 
 const seed = JSON.parse(readFileSync(join(process.cwd(), "src", "recipes", "recipeSeed.json"), "utf8"));
@@ -236,6 +237,39 @@ describe("菜谱 Schema 与过敏原元数据", () => {
 
     recipe.allergenTags = ["peanut"];
     expect(validateRecipeSeed([recipe]).some((error) => error.includes("allergenTags"))).toBe(true);
+  });
+});
+
+describe("水产类字判定", () => {
+  it.each([
+    ["鳜鱼", "fish"], ["黑鳕鱼", "fish"], ["甘竹牌鲮鱼罐头", "fish"], ["鳝丝", "fish"],
+    ["无骨肉（猪肉、牛肉、鸡肉、鱼丸、火腿肠）", "fish"], ["蟹棒", "fish"],
+    ["海虾", "shellfish"], ["虾滑", "shellfish"], ["墨鱼仔", "shellfish"], ["鲍鱼", "shellfish"], ["咸鸭蛋", "egg"],
+  ] as const)("食材 %s 判为 %s", (name, allergen) => {
+    expect(resolveAllergenIds([name], "ingredient")).toContain(allergen);
+  });
+
+  it.each(["鱼香调料", "鱼腥草", "蟹味菇", "鲍鱼菇", "螺丝椒", "海鲜菇", "葱"])("同字不同物 %s 不误判为水产", (name) => {
+    const found = [...resolveAllergenIds([name], "ingredient"), ...resolvePossibleAllergenIds([name], "ingredient")];
+    expect(found).not.toContain("fish");
+    expect(found).not.toContain("shellfish");
+  });
+
+  it("只对鱼过敏时不拦虾，软体动物不算鱼", () => {
+    expect(assessFoodSafety(["海虾"], { allergies: ["鱼过敏"] }).conflicts).toEqual([]);
+    expect(resolveAllergenIds(["鱿鱼"], "ingredient")).toEqual(["shellfish"]);
+    expect(assessFoodSafety(["梭子蟹"], { allergies: ["蟹过敏"] }).status).toBe("conflict");
+  });
+
+  // 按食材字面判断，不看分类表派生的标签：用标签验证标签发现不了分类表不认识的食材。
+  it.each(["海鲜过敏", "海鲜"])("全库：%s 放行的菜，食材里不得出现水产字样", (allergy) => {
+    const leaked = recipeBook.filter((recipe) => {
+      const foods = [...recipe.ingredients, ...(recipe.optionalIngredients ?? []), ...(recipe.vegetables ?? []),
+        ...(recipe.staples ?? []), ...(recipe.primaryProtein ? [recipe.primaryProtein] : [])];
+      return /鱼|虾|蟹(?!味菇)|贝|蛤|蚝|鱿|蛏|螺(?!丝)|鳝|海参/.test(foods.join())
+        && assessFoodSafety(foods, { allergies: [allergy] }, recipe.allergenTags).status === "clear";
+    });
+    expect(leaked.map((recipe) => recipe.name)).toEqual([]);
   });
 });
 
