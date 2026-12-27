@@ -87,6 +87,7 @@ describe("浏览器聊天恢复生命周期", () => {
       "planDialog",
       "dinnerReminder",
       "stockUse",
+      "dishReview",
       "tonightView",
       "app",
     ].map((name) =>

@@ -117,7 +117,7 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
     if (!saved) return;
     const skipped = list(saved.skipped);
     if (completed) toast(list(saved.summary).length ? `已完成，库存已更新：${saved.summary.join("；")}` : "已标记计划菜完成。");
-    else toast(skipped.length ? `已撤销。${skipped.join("、")}后来又改过，请到库存页核对。` : saved.inventory ? "已撤销完成状态，库存也恢复了。" : "已撤销完成状态。");
+    else toast(skipped.length ? `已撤销。${skipped.join("、")}后来又改过，请到库存页核对。` : saved.restored ? "已撤销完成状态，库存也恢复了。" : "已撤销完成状态。");
     if (isCurrent(context)) await openPlanDay(day.date);
   }
   async function onPlanStockSubmit(event) {

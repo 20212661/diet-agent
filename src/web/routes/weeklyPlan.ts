@@ -61,11 +61,11 @@ export async function handleWeeklyPlanRoutes(ctx: RouteContext): Promise<boolean
       const recipeId = payload.recipeId;
       const completed = payload.completed;
       const planKey = `${weekStartDate}/${date}/${recipeId}`;
-      const items = payload.stockItems === undefined ? undefined : parseStockChoices(payload.stockItems);
+      const items = payload.stockItems === undefined ? [] : parseStockChoices(payload.stockItems);
       const result = await ctx.executeWebWriteOnce(url.pathname, payload, () => {
         const change = store.setWeeklyPlanDayCompleted(ctx.userId, weekStartDate, date, recipeId, payload.updatedAt as string, completed);
         let stock: StockUseResult | UndoStockUseResult | undefined;
-        if (change.status === "updated" && completed && items) {
+        if (change.status === "updated" && completed) {
           const side = change.plan?.days.find((day) => day.date === date)?.sideRecipe;
           stock = confirmStockUse(ctx.userId, {
             recipeIds: [recipeId, ...(side ? [side.id] : [])], date, items, planKey,
@@ -79,7 +79,7 @@ export async function handleWeeklyPlanRoutes(ctx: RouteContext): Promise<boolean
       else if (result.status === "not_found") sendJson(response, 404, { error: "找不到这一天的计划。" });
       else sendJson(response, 200, {
         saved: true, plan: result.plan,
-        ...(result.stock ? { inventory: result.stock.inventory, ...("skipped" in result.stock ? { skipped: result.stock.skipped } : { summary: result.stock.summary }) } : {}),
+        ...(result.stock ? { inventory: result.stock.inventory, ...("skipped" in result.stock ? { restored: result.stock.restored, skipped: result.stock.skipped } : { summary: result.stock.summary }) } : {}),
       });
     } catch (error) {
       sendWriteError(response, error, "更新完成状态失败。");

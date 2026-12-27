@@ -22,6 +22,10 @@ export function addCookingFeedback(input: AddCookingFeedbackInput): CookingFeedb
   return entry;
 }
 
+export function deleteCookingFeedback(userId: string, id: string): boolean {
+  return getDatabase().prepare("DELETE FROM cooking_feedback WHERE user_id = ? AND id = ?").run(userId, id).changes > 0;
+}
+
 export function getCookingFeedback(userId: string): CookingFeedback[] {
   const rows = getDatabase().prepare(
     "SELECT * FROM cooking_feedback WHERE user_id = ? ORDER BY created_at DESC"
