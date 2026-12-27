@@ -9,6 +9,8 @@ import { modelStatusLabel, renderOverviewPage, renderAgentPage } from "./planAge
 import { createRecipeImportController } from "./recipeImportView.js";
 import { createWeekPlanController } from "./weekPlanView.js";
 import { createTonightController } from "./tonightView.js";
+import { createCookMode } from "./cookMode.js";
+import { createPhoneController } from "./phoneView.js";
 import { fetchStockUse, readStockUse, stockUseForm } from "./stockUse.js";
 
 const pages = [
@@ -20,6 +22,7 @@ const pages = [
   { id: "plan", title: "每周计划", icon: "▦", description: "按一周菜单查看每日安排与完成进度。" },
   { id: "recipes", title: "我的菜谱", icon: "◈", description: "粘贴菜谱文本，导入成只属于你的菜谱。" },
   { id: "agent", title: "智能体信息", icon: "✳", description: "查看模型、工具和本次对话可用的个人上下文。" },
+  { id: "phone", title: "手机访问", icon: "▯", description: "配对手机，做饭时在手机上看步骤。" },
 ];
 
 const slashCommands = [
@@ -55,11 +58,14 @@ const { sendChat, bindRecoveryUser, getPendingWrite, statusLabel: chatStatusLabe
   modelStatusLabel, clientOperationId, useSlash, slashCommands,
 });
 
-const { openPlanDay } = createPlanDialog({ getData: () => data, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate, stockUse: { fetchStockUse, readStockUse, stockUseForm } });
+const cookMode = createCookMode({ toast: (message) => toast(message) });
+const { openPlanDay } = createPlanDialog({ cookMode, getData: () => data, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate, stockUse: { fetchStockUse, readStockUse, stockUseForm } });
 const shoppingController = createShoppingController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
-const tonightController = createTonightController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
+const tonightController = createTonightController({cookMode, root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const weekPlanController = createWeekPlanController({root: pageContent, getData: () => data, refreshData, getPendingWrite, renderPage, toast});
 const recipeImportController = createRecipeImportController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
+
+const phoneController = createPhoneController({root: pageContent, getData: () => data, isActive: () => currentPage === "phone", toast});
 
 function toast(message) {
   toastNode.textContent = message;
@@ -68,11 +74,29 @@ function toast(message) {
   toast._timer = setTimeout(() => toastNode.classList.remove("show"), 2100);
 }
 
+/** 手机上助手独立占一屏；桌面布局里这个标记不起作用。 */
+function showChat(open) {
+  document.body.classList.toggle("phone-chat", open);
+  markPhoneTab();
+}
+
+function markPhoneTab() {
+  const chat = document.body.classList.contains("phone-chat") && matchMedia("(max-width:620px)").matches;
+  const tabs = [...document.querySelectorAll("#phone-tabs [data-tab]")];
+  $("#page-title").textContent = chat ? "饮食助手" : (pages.find((page) => page.id === currentPage) ?? pages[0]).title;
+  const active = chat ? "chat" : tabs.some((tab) => tab.dataset.tab === currentPage) ? currentPage : "more";
+  for (const tab of tabs) {
+    if (tab.dataset.tab === active) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
+}
+
 function renderPage() {
   const selected = pages.find((page) => page.id === currentPage) ?? pages[0];
   $("#page-title").textContent = selected.title;
   document.title = `${selected.title} · 晚饭工作流`;
   document.querySelectorAll(".nav-item").forEach((button) => button.classList.toggle("active", button.dataset.page === currentPage));
+  markPhoneTab();
   if (!data) {
     pageContent.innerHTML = `<div class="skeleton"></div><div class="skeleton" style="margin-top:14px"></div>`;
     return;
@@ -93,6 +117,8 @@ function renderPage() {
     pageContent.innerHTML = weekPlanController.render(data, selected.description);
   } else if (currentPage === "recipes") {
     pageContent.innerHTML = recipeImportController.render();
+  } else if (currentPage === "phone") {
+    pageContent.innerHTML = phoneController.render();
   } else {
     pageContent.innerHTML = renderAgentPage(data, selected.description);
   }
@@ -102,6 +128,8 @@ async function refreshData() {
   $("#refresh-button").style.transform = "rotate(90deg)";
   try {
     const response = await fetch("/api/dashboard", { cache: "no-store" });
+    // 这台手机被移除或配对过期：重新打开就会出现配对页
+    if (response.status === 401) { location.replace("/"); return; }
     if (!response.ok) throw new Error("读取失败");
     data = await response.json();
     bindRecoveryUser(data.userId);
@@ -121,8 +149,10 @@ async function refreshData() {
 function navigate(pageId) {
   if (pageId === "help") { showToastHelp(); return; }
   currentPage = pages.some((page) => page.id === pageId) ? pageId : "overview";
+  showChat(false);
   renderPage();
   if (currentPage === "diary") loadDiary(selectedDiaryDate ?? data?.date);
+  if (currentPage === "phone") phoneController.load();
   if (currentPage === "recipes") recipeImportController.loadMine().then(() => renderPage());
   closePalette();
 }
@@ -553,7 +583,7 @@ pageContent.addEventListener("click", (event) => {
   const page = event.target.closest("[data-page]")?.dataset.page;
   const prompt = event.target.closest("[data-chat-prompt]")?.dataset.chatPrompt;
   if (page) navigate(page);
-  if (prompt) { chatInput.value = prompt; chatInput.focus(); }
+  if (prompt) { showChat(true); chatInput.value = prompt; chatInput.focus(); }
 });
 
 pageContent.addEventListener("keydown", (event) => {
@@ -567,6 +597,14 @@ $("#navigation").addEventListener("click", (event) => {
   const button = event.target.closest("[data-page]");
   if (button) navigate(button.dataset.page);
 });
+
+$("#phone-tabs").addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-tab]")?.dataset.tab;
+  if (tab === "chat") showChat(true);
+  else if (tab === "more") openPalette();
+  else if (tab) { navigate(tab); window.scrollTo(0, 0); }
+});
+$("#phone-button").addEventListener("click", () => navigate("phone"));
 
 $("#refresh-button").addEventListener("click", refreshData);
 $("#user-button").addEventListener("click", () => navigate("profile"));

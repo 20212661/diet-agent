@@ -21,6 +21,7 @@ export function clearUserData(userId: string): void {
     db.prepare("DELETE FROM task_states WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM household_members WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM stock_uses WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM phone_devices WHERE user_id = ?").run(userId);
     deleteAgentTracesForUser(db, userId);
   })();
 }

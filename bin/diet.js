@@ -22,6 +22,7 @@ const args = process.argv.slice(2);
 const hasFlag = (f) => args.includes(f);
 const userIdArg = args.find((a) => !a.startsWith("--"));
 const useTui = hasFlag("--tui");
+const usePhone = hasFlag("--phone") && !useTui;
 
 if (hasFlag("--help") || hasFlag("-h")) {
   console.log(`
@@ -31,6 +32,7 @@ if (hasFlag("--help") || hasFlag("-h")) {
   diet-agent              启动本地 Web 工作台
   diet-agent <userId>     指定用户 ID（默认 tui_user）
   diet-agent --tui        启动终端聊天
+  diet-agent --phone      启动 Web 工作台，并允许配对过的手机访问
   diet-agent --help       显示帮助
 
 环境变量（.env 文件）:
@@ -74,6 +76,7 @@ if (!existsSync(builtEntryFile)) {
 // 用 Node 启动编译产物（传入 userId 作为首个位置参数）
 const childArgs = [builtEntryFile];
 if (userIdArg) childArgs.push(userIdArg);
+if (usePhone) childArgs.push("--phone");
 
 const child = spawn(process.execPath, childArgs, {
   cwd: projectRoot,

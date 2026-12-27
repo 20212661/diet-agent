@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>配对手机 · 晚饭工作流</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/pair.js"></script>
+  </head>
+  <body class="pair-page">
+    <main class="pair-card">
+      <div class="brand-mark">食</div>
+      <h1>配对这台手机</h1>
+      <p id="pair-status" role="status" aria-live="polite">在电脑页面右上角打开「手机访问」，输入上面的 6 位配对码。</p>
+      <form id="pair-form">
+        <label for="pair-code">配对码</label>
+        <input id="pair-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required />
+        <button class="primary-button" type="submit">配对</button>
+      </form>
+    </main>
+  </body>
+</html>

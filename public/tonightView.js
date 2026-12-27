@@ -12,7 +12,7 @@ const SHOPPING_OPTIONS = [["30", "30 分钟"], ["45", "45 分钟"], ["60", "1 �
 const PRESET = new Set(COMMON_INGREDIENTS.flatMap(([, names]) => names));
 
 /** 总览页"今晚吃什么"：点选主料 → 1 个首选 + 2 个备选，全程不需要模型 API Key。 */
-export function createTonightController({ root, getData, refreshData, getPendingWrite, toast }) {
+export function createTonightController({ cookMode, root, getData, refreshData, getPendingWrite, toast }) {
   let boundUser = null;
   let selected = new Set();
   let tired = false;
@@ -79,7 +79,7 @@ export function createTonightController({ root, getData, refreshData, getPending
       ${facts.map((fact) => `<p>${esc(fact)}</p>`).join("")}
       <div class="tonight-actions"><button type="button" class="${index === 0 ? "primary-button" : "secondary-button"}" data-tonight-plan="${esc(dish.id)}">定这道，到点提醒我</button><button type="button" class="secondary-button" data-tonight-open="${esc(dish.id)}" aria-expanded="${open}">${open ? "收起做法" : "看做法"}</button>${toBuy.length ? `<button type="button" class="secondary-button" data-tonight-buy="${esc(dish.id)}">缺的加入采购清单</button>` : listed.length ? `<button type="button" class="secondary-button" data-page="inventory">去采购</button>` : ""}<button type="button" class="secondary-button" data-tonight-done="${esc(dish.id)}">做完了，记一笔</button></div>
       ${settling?.dishId === dish.id ? stockUseForm(settling.preview, "记录晚餐并更新库存") : ""}
-      ${open ? `<div class="tonight-method"><p>食材：${esc(dish.ingredients.join("、"))}</p><ol>${dish.steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol></div>` : ""}
+      ${open ? `<div class="tonight-method"><button type="button" class="primary-button" data-tonight-cook="${esc(dish.id)}">一步步带我做</button><p>食材：${esc(dish.ingredients.join("、"))}</p><ol>${dish.steps.map((step) => `<li>${esc(step)}</li>`).join("")}</ol></div>` : ""}
     </article>`;
   }
 
@@ -236,6 +236,9 @@ export function createTonightController({ root, getData, refreshData, getPending
       openId = openId === tonightOpen ? null : tonightOpen;
       rerenderResult();
       root.querySelector(`[data-tonight-open="${CSS.escape(tonightOpen)}"]`)?.focus();
+    } else if (button.dataset.tonightCook !== undefined && dish(button.dataset.tonightCook)) {
+      const { id, name, ingredients, steps } = dish(button.dataset.tonightCook);
+      cookMode.open({ key: `tonight:${id}`, title: name, recipes: [{ name, ingredients, steps }], onFinish: () => root.querySelector(`[data-tonight-done="${CSS.escape(id)}"]`)?.click() });
     } else if (tonightBuy !== undefined && dish(tonightBuy)) run(() => addMissing(dish(tonightBuy)), button);
     else if (tonightDone !== undefined && dish(tonightDone)) run(() => finishDish(dish(tonightDone)), button);
     else if (button.matches("[data-stock-cancel]") && settling) { settling = null; rerenderResult(); }

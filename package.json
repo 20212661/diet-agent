@@ -22,6 +22,7 @@
   "scripts": {
     "start": "tsx src/web/index.ts",
     "web": "tsx src/web/index.ts",
+    "phone": "tsx src/web/index.ts --phone",
     "tui": "tsx src/tui/index.ts",
     "build": "npm run validate:recipes && node scripts/clean-build.mjs && tsc -p tsconfig.build.json && node scripts/copy-build-assets.mjs",
     "validate:recipes": "tsx scripts/validate-recipes.ts",
