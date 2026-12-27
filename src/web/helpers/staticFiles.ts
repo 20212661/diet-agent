@@ -22,6 +22,7 @@ export const staticFiles: Record<string, { file: string; type: string }> = {
   "/dinnerReminder.js": { file: "dinnerReminder.js", type: "text/javascript; charset=utf-8" },
   "/stockUse.js": { file: "stockUse.js", type: "text/javascript; charset=utf-8" },
   "/dishReview.js": { file: "dishReview.js", type: "text/javascript; charset=utf-8" },
+  "/weekPlanView.js": { file: "weekPlanView.js", type: "text/javascript; charset=utf-8" },
   "/tonightView.js": { file: "tonightView.js", type: "text/javascript; charset=utf-8" },
 };
 

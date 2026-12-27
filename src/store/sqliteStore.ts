@@ -40,6 +40,7 @@ export {
 } from "./repositories/userRecipeRepository.js";
 export {
   clearWeeklyPlan,
+  getStoredWeeklyPlan,
   getWeeklyPlan,
   replaceWeeklyPlanDayMainRecipe,
   setWeeklyPlanDayCompleted,

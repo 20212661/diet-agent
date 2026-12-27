@@ -5,8 +5,9 @@ import { esc, list, clientOperationId, readableDate, splitField } from "./viewFo
 import { renderProfilePage, renderKitchenPage } from "./profileKitchenViews.js";
 import { renderInventoryPage, parseIngredientLines, parseReceiptText, receiptPreviewHtml } from "./inventoryView.js";
 import { renderDiaryPage, mealEditorForm } from "./diaryView.js";
-import { modelStatusLabel, renderOverviewPage, renderPlanPage, renderAgentPage } from "./planAgentViews.js";
+import { modelStatusLabel, renderOverviewPage, renderAgentPage } from "./planAgentViews.js";
 import { createRecipeImportController } from "./recipeImportView.js";
+import { createWeekPlanController } from "./weekPlanView.js";
 import { createTonightController } from "./tonightView.js";
 import { fetchStockUse, readStockUse, stockUseForm } from "./stockUse.js";
 
@@ -57,6 +58,7 @@ const { sendChat, bindRecoveryUser, getPendingWrite, statusLabel: chatStatusLabe
 const { openPlanDay } = createPlanDialog({ getData: () => data, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate, stockUse: { fetchStockUse, readStockUse, stockUseForm } });
 const shoppingController = createShoppingController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const tonightController = createTonightController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
+const weekPlanController = createWeekPlanController({root: pageContent, getData: () => data, refreshData, getPendingWrite, renderPage, toast});
 const recipeImportController = createRecipeImportController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 
 function toast(message) {
@@ -88,7 +90,7 @@ function renderPage() {
   } else if (currentPage === "diary") {
     pageContent.innerHTML = renderDiaryPage(data, selected.description, selectedDiaryDate, diaryState, editingMealId);
   } else if (currentPage === "plan") {
-    pageContent.innerHTML = renderPlanPage(data, selected.description);
+    pageContent.innerHTML = weekPlanController.render(data, selected.description);
   } else if (currentPage === "recipes") {
     pageContent.innerHTML = recipeImportController.render();
   } else {

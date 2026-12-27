@@ -7,25 +7,24 @@ import { getIngredientInventory } from "./inventoryRepository.js";
 import { getKitchenProfile } from "./kitchenProfileRepository.js";
 import { getUserProfile } from "./userProfileRepository.js";
 import { getDatabase } from "../database.js";
-import { nowISO, parseJsonArray, stringifyJson } from "../shared.js";
+import { nowISO, parseJsonArray, stringifyJson, todayDate } from "../shared.js";
 import { getMealLogsByDate } from "./mealRepository.js";
 import { listHouseholdMembers } from "./householdMemberRepository.js";
 import { mergeDiningProfile, resolveDiningRefs, selfMemberFromProfile, toDiningMember } from "../../services/diningMembers.js";
 import { resurfaceDismissedWarnings, resurfaceReason } from "../../recipes/allergenResurface.js";
 import { isTraceableNutrition } from "../../nutrition/nutritionEstimate.js";
+import { isMainIngredient, OPTIONAL_INGREDIENT } from "../../recipes/mainIngredients.js";
+import { normalizeIngredientId } from "../../recipes/ingredientTaxonomy.js";
+import { shortName } from "../../recipes/recipeText.js";
+import { stockAfterCooking } from "../../recipes/stockEstimate.js";
+import { mondayOf } from "../../utils/date.js";
 import { mealFitsTimeLimits } from "../../recipes/mealTiming.js";
 
-function getMondayOfWeek(date?: string): string {
-  const value = date ? new Date(`${date}T00:00:00`) : new Date();
-  const day = value.getDay();
-  value.setDate(value.getDate() + (day === 0 ? -6 : 1 - day));
-  const year = value.getFullYear();
-  const month = String(value.getMonth() + 1).padStart(2, "0");
-  const dateOfMonth = String(value.getDate()).padStart(2, "0");
-  return `${year}-${month}-${dateOfMonth}`;
+function getMondayOfWeek(): string {
+  return mondayOf(todayDate());
 }
 
-export function upsertWeeklyPlan(userId: string, weekStartDate: string, days: WeeklyDayPlan[], diningMembers?: string[]): WeeklyPlan {
+export function upsertWeeklyPlan(userId: string, weekStartDate: string, days: WeeklyDayPlan[], diningMembers?: string[], keepStatusDates: readonly string[] = []): WeeklyPlan {
   const db = getDatabase();
   const now = nowISO();
   const row = db.prepare(
@@ -46,9 +45,18 @@ export function upsertWeeklyPlan(userId: string, weekStartDate: string, days: We
         dining_members_json = excluded.dining_members_json, updated_at = excluded.updated_at
     `).run(userId, weekStartDate, stringifyJson(days), "active",
       plan.diningMembers ? stringifyJson(plan.diningMembers) : null, plan.createdAt, updatedAt);
-    db.prepare("DELETE FROM weekly_plan_day_status WHERE user_id = ? AND week_start_date = ?").run(userId, weekStartDate);
+    // 保留的日子（已完成的）不清掉完成状态
+    db.prepare(`DELETE FROM weekly_plan_day_status WHERE user_id = ? AND week_start_date = ?
+      AND date NOT IN (SELECT value FROM json_each(?))`).run(userId, weekStartDate, stringifyJson([...keepStatusDates]));
   })();
   return plan;
+}
+
+/** 保存时的原样，不做重校验：给重新生成时保留已完成的日子用，不能直接展示。 */
+export function getStoredWeeklyPlan(userId: string, weekStartDate: string): { days: WeeklyDayPlan[] } | undefined {
+  const row = getDatabase().prepare("SELECT days_json FROM weekly_plans WHERE user_id = ? AND week_start_date = ? AND status = 'active'")
+    .get(userId, weekStartDate) as { days_json: string } | undefined;
+  return row ? { days: parseJsonArray<WeeklyDayPlan>(row.days_json) } : undefined;
 }
 
 export function getWeeklyPlan(userId: string, weekStartDate?: string): WeeklyPlan | undefined {
@@ -77,6 +85,11 @@ export function getWeeklyPlan(userId: string, weekStartDate?: string): WeeklyPla
   const safeRecipeIds = new Set(recipeBook
     .filter((recipe) => !blockedReasonById.has(recipe.id))
     .filter((recipe) => !recipeBlockReason(recipe, kitchen, profile)).map((recipe) => recipe.id));
+  const today = todayDate();
+  // 往后几天的备料要扣掉前几天会用掉的，否则 2 个鸡蛋会显示够做一周
+  let stock = inventory.availableIngredients;
+  const toBuy = new Map<string, { name: string; meals: number }>();
+  const checkPantry = new Map<string, string>();
   const days = parseJsonArray<WeeklyDayPlan>(row.days_json as string).map((day) => {
     const completion = getDatabase().prepare(`
       SELECT completed_at FROM weekly_plan_day_status
@@ -88,6 +101,7 @@ export function getWeeklyPlan(userId: string, weekStartDate?: string): WeeklyPla
     const mainSafe = safeRecipeIds.has(day.mainRecipe.id);
     const sideSafe = Boolean(day.sideRecipe && safeRecipeIds.has(day.sideRecipe.id)
       && currentMain && currentSide && mealFitsTimeLimits(currentMain, currentSide, kitchen));
+    const upcoming = mainSafe && !completion && !dinnerLogs && day.date >= today;
     const readiness: IngredientReadiness[] = (() => {
       if (!mainSafe) return [];
       const main = recipesById.get(day.mainRecipe.id);
@@ -95,12 +109,23 @@ export function getWeeklyPlan(userId: string, weekStartDate?: string): WeeklyPla
       return main
         ? computeIngredientReadiness(
           [...main.ingredients, ...(side?.ingredients ?? [])],
-          inventory.availableIngredients.filter((item) => isAvailableOn(item, day.date)),
+          (upcoming ? stock : inventory.availableIngredients).filter((item) => isAvailableOn(item, day.date)),
           inventory.shoppingList,
           day.date,
         )
         : day.ingredientReadiness ?? day.missingIngredients.map((ingredient) => ({ ingredient, status: "to_add_to_list" as const }));
     })();
+    const dayToBuy = new Map<string, string>();
+    if (upcoming) {
+      for (const { ingredient, status } of readiness) {
+        if (status !== "to_add_to_list" || OPTIONAL_INGREDIENT.test(ingredient)) continue;
+        const id = normalizeIngredientId(ingredient);
+        if (isMainIngredient(ingredient)) dayToBuy.set(id, shortName(ingredient));
+        else if (!checkPantry.has(id)) checkPantry.set(id, shortName(ingredient));
+      }
+      for (const [id, name] of dayToBuy) toBuy.set(id, { name: toBuy.get(id)?.name ?? name, meals: (toBuy.get(id)?.meals ?? 0) + 1 });
+      stock = stockAfterCooking(stock, readiness.filter((item) => item.status === "owned").map((item) => item.ingredient));
+    }
     const mainRecipe = {
       ...day.mainRecipe,
       ...(currentMain ? { activeMinutes: currentMain.activeMinutes, totalMinutes: currentMain.totalMinutes } : {}),
@@ -121,6 +146,7 @@ export function getWeeklyPlan(userId: string, weekStartDate?: string): WeeklyPla
           ?? "当前过敏、忌口、厨房设备或时间条件与计划生成时不同，请选择符合条件的候选或重新生成计划。",
       ingredientReadiness: readiness,
       missingIngredients: readiness.filter((item) => item.status !== "owned").map((item) => item.ingredient),
+      ...(upcoming ? { toBuy: [...dayToBuy.values()] } : {}),
       completed: mainSafe && Boolean(completion),
       hasDinnerLog: dinnerLogs,
       completedAt: mainSafe ? completion?.completed_at : undefined,
@@ -132,6 +158,7 @@ export function getWeeklyPlan(userId: string, weekStartDate?: string): WeeklyPla
     days,
     status: row.status as WeeklyPlan["status"],
     ...(row.dining_members_json ? { diningMembers: parseJsonArray<string>(row.dining_members_json as string) } : {}),
+    shopping: { toBuy: [...toBuy.values()], checkPantry: [...checkPantry.values()] },
     createdAt: row.created_at as string,
     updatedAt: row.updated_at as string,
   };

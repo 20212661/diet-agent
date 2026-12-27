@@ -33,33 +33,24 @@ export function onboardingMarkup(profile, available, weeklyPlan, userId) {
   return `<section class="onboarding-card"><div class="eyebrow">FIRST DINNER</div><h2>开始安排第一顿晚饭</h2><p>按顺序补充信息，助手就能给出符合你情况的方案。</p><div class="onboarding-steps">${step(1, "设置过敏和忌口", healthDone, healthDone ? `<small>已记录</small>` : `<div class="onboarding-actions"><button class="text-button" data-page="profile">填写资料</button><button class="text-button" data-onboarding-ack="${esc(ackKey)}">我没有过敏或忌口</button></div>`)}${step(2, "添加现有食材", inventoryDone, inventoryDone ? `<small>${available.length} 项可用</small>` : `<button class="text-button" data-page="inventory">添加食材</button>`)}${step(3, "获取第一份晚饭方案", planDone, planDone ? `<small>${weeklyPlan?.days?.length ? "已有一周晚饭计划" : "已有一份可执行晚饭方案"}</small>` : `<button class="text-button" data-chat-prompt="根据我的过敏忌口、厨房设备和现有食材，为我安排一份今天能做的晚饭方案。如果条件不满足，请明确告诉我缺少什么。">让助手安排晚饭</button>`)}</div></section>`;
 }
 
-export function planRows(plan, limit = 7) {
-  const days = list(plan?.days).slice(0, limit);
-  if (!days.length) return emptyState("▦", "还没有本周菜单", "告诉饮食助手你的时间和口味，生成一周计划。", `<button class="text-button" data-chat-prompt="根据我的资料和库存安排这周的菜单">生成计划 ↗</button>`);
-  return `<div class="plan-list">${days.map((day) => {
-    const readiness = list(day.ingredientReadiness);
-    const statusText = readiness.length
-      ? readiness.map((item) => `${item.ingredient}：${item.status === "owned" ? "库存有（数量未核验）" : item.status === "already_on_list" ? "已列待购" : "待加入采购清单"}`).join(" · ")
-      : day.missingIngredients?.length ? `缺少 ${day.missingIngredients.join("、")}` : "食材已备齐";
-    return `<div class="plan-day${day.executionBlockedReason ? " plan-day-blocked" : ""}" role="button" tabindex="0" data-plan-day="${esc(day.date)}"><span class="plan-date">${esc(day.date?.slice(5) ?? "")}</span><div><div class="plan-name">${day.executionBlockedReason ? "需重新安排（条件已变化）" : `${esc(day.mainRecipe?.name ?? "待安排")}${day.sideRecipe?.name ? ` + ${esc(day.sideRecipe.name)}` : ""}`}</div><div class="plan-meta">${day.executionBlockedReason ? esc(day.executionBlockedReason) : `${esc(day.staplesSuggestion ?? "")}${statusText ? ` · ${esc(statusText)}` : ""}`}${day.hasDinnerLog ? " · 当天有晚餐记录" : ""}</div></div><span class="plan-state">${day.executionBlockedReason ? "不可执行" : day.completed ? "✓ 已完成" : `${Number(day.mainRecipe?.totalMinutes) || "—"} 分`}</span></div>`;
-  }).join("")}</div>`;
+/** 1=周一 … 7=周日，按日历算，不受时区影响。 */
+export function weekday(date) {
+  return new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+}
+export function weekdayName(date) {
+  return `周${"一二三四五六日"[weekday(date) - 1]}`;
 }
 
-export function readinessSummary(days) {
-  const currentDays = list(days).filter((day) => !day.executionBlockedReason);
-  const blockedCount = list(days).length - currentDays.length;
-  const entries = currentDays.flatMap((day) => list(day.ingredientReadiness));
-  const uniqueNames = (status) => [...new Set(entries.filter((item) => item.status === status).map((item) => item.ingredient))];
-  const groups = [
-    ["已列待购", uniqueNames("already_on_list")],
-    ["待加入采购清单", uniqueNames("to_add_to_list")],
-    ["库存有（数量未核验）", uniqueNames("owned")],
-  ].filter(([, names]) => names.length);
-  return groups.length
-    ? groups.map(([label, names]) => `${label}：${names.join("、")}`).join("；")
-    : !currentDays.length && blockedCount ? "计划菜与当前过敏、忌口或设备条件冲突，请先重新安排。"
-      : blockedCount ? `可执行计划食材均已在库存中找到（数量未核验）；另有 ${blockedCount} 天需重新安排。`
-        : list(days).length ? "当前菜单所需食材均可在库存中找到（数量未核验）。" : "生成计划时，助手会优先考虑库存并列出采购状态。";
+export function planRows(plan, limit = 7) {
+  const days = list(plan?.days).slice(0, limit);
+  if (!days.length) return emptyState("▦", "还没有本周菜单", "按你的库存、忌口和口味，一次排好几天的晚饭。", `<button class="text-button" data-page="plan">去生成菜单 →</button>`);
+  return `<div class="plan-list">${days.map((day) => {
+    const readiness = list(day.ingredientReadiness);
+    const statusText = Array.isArray(day.toBuy) ? (day.toBuy.length ? `要买：${day.toBuy.join("、")}` : readiness.some((item) => item.status === "already_on_list") ? "要买的已在采购清单" : "主料家里都有") : readiness.length
+      ? readiness.map((item) => `${item.ingredient}：${item.status === "owned" ? "库存有（数量未核验）" : item.status === "already_on_list" ? "已列待购" : "待加入采购清单"}`).join(" · ")
+      : day.missingIngredients?.length ? `缺少 ${day.missingIngredients.join("、")}` : "食材已备齐";
+    return `<div class="plan-day${day.executionBlockedReason ? " plan-day-blocked" : ""}" role="button" tabindex="0" data-plan-day="${esc(day.date)}"><span class="plan-date">${esc(day.date ? `${weekdayName(day.date)}\n${day.date.slice(5)}` : "")}</span><div><div class="plan-name">${day.executionBlockedReason ? "需重新安排（条件已变化）" : `${esc(day.mainRecipe?.name ?? "待安排")}${day.sideRecipe?.name ? ` + ${esc(day.sideRecipe.name)}` : ""}`}</div><div class="plan-meta">${day.executionBlockedReason ? esc(day.executionBlockedReason) : `${esc(day.staplesSuggestion ?? "")}${statusText ? ` · ${esc(statusText)}` : ""}`}${day.hasDinnerLog ? " · 当天有晚餐记录" : ""}</div></div><span class="plan-state">${day.executionBlockedReason ? "不可执行" : day.completed ? "✓ 已完成" : `${Number(day.mainRecipe?.totalMinutes) || "—"} 分`}</span></div>`;
+  }).join("")}</div>`;
 }
 
 export function renderOverviewPage(data, tonight = "") {
@@ -69,16 +60,8 @@ export function renderOverviewPage(data, tonight = "") {
   const completeDays = list(weeklyPlan?.days).filter((day) => day.completed).length;
   const totalCals = today?.estimatedTotalCalories;
   return `${pageIntro("PERSONAL FOOD DESK", `${greeting()}，今天想怎么吃？`, readableDate(data.date), `<button class="secondary-button" data-chat-prompt="根据我的库存和厨房条件，帮我安排今天的晚饭。">和助手聊聊晚饭</button>`)}${tonight}${onboardingMarkup(profile, available, weeklyPlan, data.userId)}
-    <div class="grid stats-grid">${stat("今日记录", `${meals.length} 餐`, meals.length ? "记录会同步给饮食助手" : "还没有记录", "◷")}${stat("热量估算", totalCals !== undefined ? `${Math.round(totalCals)} kcal` : "待记录", totalCals !== undefined ? "仅统计可追溯数据" : "记录食物后显示", "⌁")}${stat("可用食材", `${available.length} 项`, available.filter((item) => item.expiresSoon).length ? `${available.filter((item) => item.expiresSoon).length} 项即将到期` : "来自你的本地库存", "▤")}${stat("周计划进度", weeklyPlan ? `${completeDays}/${weeklyPlan.days.length} 天` : "未安排", weeklyPlan ? `从 ${weeklyPlan.weekStartDate} 开始` : "可请助手规划一周", "▦")}</div>
+    <div class="grid stats-grid">${stat("今日记录", `${meals.length} 餐`, meals.length ? "记录会同步给饮食助手" : "还没有记录", "◷")}${stat("热量估算", totalCals !== undefined ? `${Math.round(totalCals)} kcal` : "待记录", totalCals !== undefined ? "仅统计可追溯数据" : "记录食物后显示", "⌁")}${stat("可用食材", `${available.length} 项`, available.filter((item) => item.expiresSoon).length ? `${available.filter((item) => item.expiresSoon).length} 项即将到期` : "来自你的本地库存", "▤")}${stat("周计划进度", weeklyPlan ? `${completeDays}/${weeklyPlan.days.length} 天` : "未安排", weeklyPlan ? `从 ${weeklyPlan.weekStartDate} 开始` : "可在每周计划一键生成", "▦")}</div>
     <div class="grid dashboard-grid"><div>${panel("今日饮食", mealRows(meals), data.date, `<button class="panel-link" data-page="diary">查看记录 →</button>`)}${panel("手边食材", inventoryTags(inventory, "availableIngredients"), `${available.length} 项可用`, `<button class="panel-link" data-page="inventory">管理库存 →</button>`)}</div><div>${panel("本周计划", planRows(weeklyPlan, 4), weeklyPlan ? `本周 · ${weeklyPlan.weekStartDate}` : "安排一周的晚餐", `<button class="panel-link" data-page="plan">查看全部 →</button>`)}${panel("模型连接", `<div class="support-copy"><strong>${esc(modelStatusLabel(agent))}</strong><p>${esc(modelStatusHelp(agent))}</p></div>`, agent.model, modelCheckButton())}</div></div>`;
-}
-
-export function renderPlanPage(data, description) {
-  const { weeklyPlan } = data;
-  const completeDays = list(weeklyPlan?.days).filter((day) => day.completed).length;
-  const intro = pageIntro("WEEKLY MENU", "每周计划", description, `<button class="primary-button" data-chat-prompt="按我的饮食资料和现有库存，帮我重新安排这周菜单。">✳ 生成一周菜单</button>`);
-  const body = `<div class="grid section-grid"><div>${panel("本周晚餐安排", planRows(weeklyPlan), weeklyPlan ? `从 ${weeklyPlan.weekStartDate} 开始 · ${completeDays}/${weeklyPlan.days.length} 天已完成` : "生成后会显示每天菜单")}</div><div>${panel("菜单状态", detailRows([["计划状态", weeklyPlan ? "进行中" : "尚未生成"], ["起始日期", esc(weeklyPlan?.weekStartDate ?? "—")], ["完成天数", weeklyPlan ? `${completeDays} 天` : "—"], ["计划天数", weeklyPlan ? `${weeklyPlan.days.length} 天` : "—"]]))}${panel("备料状态", `<div class="support-copy">${esc(readinessSummary(weeklyPlan?.days))}</div>`)}</div></div>`;
-  return `${intro}${body}`;
 }
 
 export function renderAgentPage(data, description) {

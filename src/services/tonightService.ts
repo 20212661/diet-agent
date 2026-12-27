@@ -10,6 +10,7 @@ import { todayDate } from "../store/shared.js";
 import { isAvailable, type IngredientItem, type RecipeRecord } from "../types/diet.js";
 import { recipeBlockReason } from "../recipes/executionConstraints.js";
 import { normalizeIngredientId } from "../recipes/ingredientTaxonomy.js";
+import { plainText, shortName } from "../recipes/recipeText.js";
 import { learnFromFeedback } from "../recipes/learnedPreference.js";
 import { isMainIngredient, mainIngredientsOf } from "../recipes/mainIngredients.js";
 import { ingredientMatched, matchRecipes, type MatchRecipeResult } from "../recipes/recipeMatcher.js";
@@ -19,7 +20,7 @@ import { unwantedRecipeIds } from "./dishFeedback.js";
 import { diningProfileForMatching, resolveDiningMembers } from "./household.js";
 
 /** 累的时候主动操作不超过这个时长。 */
-const TIRED_ACTIVE_MINUTES = 15;
+export const TIRED_ACTIVE_MINUTES = 15;
 /** 最近几天吃过的菜不再推荐。 */
 const RECENT_DAYS = 3;
 const ALTERNATIVE_COUNT = 2;
@@ -67,7 +68,7 @@ export interface TonightResult {
 }
 
 /** 按日期给同分的菜一个稳定的小扰动：同一天结果不变，隔天不会总是同一道。 */
-function dailyJitter(date: string, recipeId: string, range: number): number {
+export function dailyJitter(date: string, recipeId: string, range: number): number {
   let hash = 0;
   for (const char of `${date}:${recipeId}`) hash = (hash * 31 + char.codePointAt(0)!) >>> 0;
   return (hash % 1000) / 1000 * range;
@@ -81,26 +82,11 @@ function recentDates(date: string): string[] {
   });
 }
 
-/** 导入菜谱的文字里残留的图片链接和 Markdown 标记不展示。 */
-function plainText(value: string): string {
-  return value
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\*\*|__|`/g, "")
-    .trim();
-}
-
-/** 购物用的短名："老豆腐（推荐北豆腐）" → "老豆腐"。 */
-function shortName(ingredient: string): string {
-  const text = plainText(ingredient);
-  return text.replace(/[（(].*$/, "").split(/或者?/)[0]!.replace(/(一个|\s*\d+\s*[个只根块克g]+)$/, "").trim() || text;
-}
-
-function mainIds(recipe: RecipeRecord): Set<string> {
+export function mainIds(recipe: RecipeRecord): Set<string> {
   return new Set(mainIngredientsOf(recipe.ingredients).map(normalizeIngredientId));
 }
 
-function overlap(a: Set<string>, b: Set<string>): number {
+export function overlap(a: Set<string>, b: Set<string>): number {
   const shared = [...a].filter((id) => b.has(id)).length;
   return shared / Math.max(1, Math.min(a.size, b.size));
 }
