@@ -70,6 +70,8 @@ import { searchRecipesTool } from "../tools/searchRecipes.js";
 import { updateIngredientInventoryTool } from "../tools/updateIngredientInventory.js";
 import { updateKitchenProfileTool } from "../tools/updateKitchenProfile.js";
 import { updateUserProfileTool } from "../tools/updateUserProfile.js";
+import { recommendTonightTool } from "../tools/recommendTonight.js";
+import { finishDishTool, undoFinishDishTool } from "../tools/finishDish.js";
 import { getShoppingTasksTool, createShoppingTaskTool } from "../tools/shopping.js";
 import { listShoppingTasks } from "../shopping/shoppingService.js";
 
@@ -98,6 +100,9 @@ export const dietAgentTools = [
   markIngredientUsedTool,
   searchRecipesTool,
   generateCookingPlanTool,
+  recommendTonightTool,
+  finishDishTool,
+  undoFinishDishTool,
   logCookingFeedbackTool,
 ];
 
@@ -375,7 +380,7 @@ export function createDietAgentDispatcher(
             // 记餐写入必须 saved=true 才算数（clarificationRequired 不算）；
             // 反馈/库存写入成功也算"本轮有落库"，避免"已记录反馈"被误判成记餐声称。
             if (status.phase === "success") {
-              if (status.toolName === "log_meal" || status.toolName === "edit_meal_log") {
+              if (status.toolName === "log_meal" || status.toolName === "edit_meal_log" || status.toolName === "finish_dish") {
                 mealWriteOutcomes.push(status.outcome ?? "");
               } else if (status.toolName === "log_cooking_feedback" || status.toolName === "update_ingredient_inventory") {
                 mealWriteOutcomes.push("saved=true");
@@ -683,14 +688,14 @@ function refreshWrittenData(userId: string, toolNames: string[]): Record<string,
   if (tools.has("create_shopping_task")) refreshed.shoppingTasks = listShoppingTasks(userId);
   if (["update_user_profile"].some((name) => tools.has(name))) refreshed.userProfile = store.getUserProfile(userId);
   if (["update_kitchen_profile"].some((name) => tools.has(name))) refreshed.kitchenProfile = store.getKitchenProfile(userId);
-  if (["update_ingredient_inventory", "mark_ingredient_used", "generate_cooking_plan"].some((name) => tools.has(name))) {
+  if (["update_ingredient_inventory", "mark_ingredient_used", "generate_cooking_plan", "finish_dish", "undo_finish_dish"].some((name) => tools.has(name))) {
     refreshed.inventory = store.getIngredientInventory(userId);
   }
-  if (["log_meal", "edit_meal_log", "undo_meal_log"].some((name) => tools.has(name))) {
+  if (["log_meal", "edit_meal_log", "undo_meal_log", "finish_dish", "undo_finish_dish"].some((name) => tools.has(name))) {
     refreshed.mealLogs = store.getAllMealLogs(userId);
   }
   if (tools.has("generate_meal_plan")) refreshed.mealPlan = store.getMealPlan(userId);
-  if (tools.has("generate_weekly_plan")) refreshed.weeklyPlan = store.getWeeklyPlan(userId);
+  if (["generate_weekly_plan", "finish_dish", "undo_finish_dish"].some((name) => tools.has(name))) refreshed.weeklyPlan = store.getWeeklyPlan(userId);
   if (tools.has("log_cooking_feedback")) refreshed.cookingFeedback = store.getCookingFeedback(userId);
   return refreshed;
 }

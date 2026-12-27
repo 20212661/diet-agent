@@ -10,6 +10,7 @@ export const WRITE_TOOLS = new Set([
   "update_ingredient_inventory", "mark_ingredient_used", "generate_meal_plan", "generate_weekly_plan",
   "log_cooking_feedback", "generate_cooking_plan",
   "upsert_household_member", "remove_household_member",
+  "finish_dish", "undo_finish_dish",
 ]);
 
 /**

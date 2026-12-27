@@ -107,7 +107,7 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
         if (event.type === "text") { assistant.textContent = event.text; chatMessages.scrollTop = chatMessages.scrollHeight; }
         if (event.type === "tool") {
           activeTools.set(event.toolName, event.phase);
-          if (event.toolName === "generate_cooking_plan" && event.phase === "success" && /(?:^|,)status=matched(?:,|$)/.test(event.outcome ?? "")) {
+          if (["generate_cooking_plan", "recommend_tonight"].includes(event.toolName) && event.phase === "success" && /(?:^|,)status=matched(?:,|$)/.test(event.outcome ?? "")) {
             try { localStorage.setItem(`diet-agent:onboarding:first-dinner:${getData()?.userId}`, "true"); } catch {}
             if (getCurrentPage() === "overview") renderPage();
           }
@@ -150,7 +150,7 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
       sendButton.disabled = unresolved;
       sendButton.textContent = sendLabel;
       if (unresolved) $("#agent-status").textContent = pending.status === "failed_before_write" ? "发送失败，可安全重试" : "结果待核对";
-      else $("#agent-status").textContent = modelStatusLabel();
+      else $("#agent-status").textContent = modelStatusLabel(getData()?.agent);
       if (!unresolved) chatInput.disabled = false;
       renderToolActivity(true);
     }
@@ -219,11 +219,11 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
     const node = $("#tool-activity");
     if (clear && !activeTools.size) { node.hidden = true; return; }
     node.hidden = activeTools.size === 0;
-    node.innerHTML = [...activeTools.entries()].map(([name, phase]) => `<span>${phase === "pending" ? "◌" : phase === "error" ? "!" : "✓"} ${esc(name)}</span>`).join("");
+    node.innerHTML = [...activeTools.entries()].map(([name, phase]) => `<span>${phase === "pending" ? "◌" : phase === "error" ? "!" : "✓"} ${esc(getData()?.agent?.tools?.find((tool) => tool.name === name)?.label ?? name)}</span>`).join("");
   }
 
   function statusLabel() {
-    return pendingChatRequest ? (pendingChatRequest.status === "failed_before_write" ? "发送失败，可安全重试" : "结果待核对") : modelStatusLabel();
+    return pendingChatRequest ? (pendingChatRequest.status === "failed_before_write" ? "发送失败，可安全重试" : "结果待核对") : modelStatusLabel(getData()?.agent);
   }
   return { sendChat, bindRecoveryUser, getPendingWrite, statusLabel };
 }

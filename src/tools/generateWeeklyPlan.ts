@@ -78,19 +78,25 @@ export const generateWeeklyPlanTool: ToolDefinition<typeof Params> = defineTool(
     const avoidSet = new Set(params.avoidDays ?? []);
     const weekDays = Array.from({ length: 7 }, (_, index) => addDays(monday, index)).filter((date) => !avoidSet.has(dayOfWeek(date)));
     const tiredDays = new Set((params.energyOverrides ?? []).filter((item) => item.energyLevel === "low").map((item) => item.dayOfWeek));
-    const days = planWeekDays(params.userId, {
-      dates: weekDays,
+    // 已经做完的日子不重排，和页面上的按钮一致
+    const doneDates = new Set((store.getWeeklyPlan(params.userId, monday)?.days ?? []).filter((day) => day.completed).map((day) => day.date));
+    const doneDays = (store.getStoredWeeklyPlan(params.userId, monday)?.days ?? []).filter((day) => doneDates.has(day.date));
+    const planned = planWeekDays(params.userId, {
+      dates: weekDays.filter((date) => !doneDates.has(date)),
+      fixedDays: doneDays,
       tiredDates: new Set(weekDays.filter((date) => tiredDays.has(dayOfWeek(date)))),
       preferredStyles: params.preferredStyles,
       diningMembers: params.diningMembers,
       avoidRecipeIds: new Set(store.getStoredWeeklyPlan(params.userId, monday)?.days.map((day) => day.mainRecipe.id)),
       seed: store.getWeeklyPlan(params.userId, monday)?.updatedAt,
     });
+    const days = planned.length > 0 ? [...doneDays, ...planned].sort((a, b) => a.date.localeCompare(b.date)) : [];
 
     if (days.length === 0) {
       const noMatchResult = {
         content: [{ type: "text" as const, text: weekDays.length === 0
           ? "这一周的七天都被跳过，没有生成或覆盖周计划。"
+          : weekDays.every((date) => doneDates.has(date)) ? "要安排的日子都已经做完了，没有改动周计划。"
           : "当前厨房设备、过敏忌口和时间上限下没有可执行菜谱；没有覆盖已有周计划。请调整可变条件后重试。" }],
         details: { userId: params.userId, weekStartDate: monday, days: [], recipeCount: 0, status: "no_match" as const },
       };
@@ -103,7 +109,7 @@ export const generateWeeklyPlanTool: ToolDefinition<typeof Params> = defineTool(
     }
 
     // 持久化
-    const plan = store.upsertWeeklyPlan(params.userId, monday, days, diningMemberIds);
+    const plan = store.upsertWeeklyPlan(params.userId, monday, days, diningMemberIds, [...doneDates]);
     // 结构化任务状态（确定性写入）：成功即已保存（weeklyPlanWeekStartDate=周一起始）
     noteMealPlanToolCall(params.userId, "generate_weekly_plan", {
       ok: true,
@@ -127,7 +133,7 @@ export const generateWeeklyPlanTool: ToolDefinition<typeof Params> = defineTool(
       const sideText = day.sideRecipe ? ` + ${day.sideRecipe.name}` : "";
       const calories = formatNutritionCalories(day.mainRecipe.nutrition);
       const calText = calories ? `，${calories}（${day.mainRecipe.nutrition!.foodName} ${day.mainRecipe.nutrition!.amount}${day.mainRecipe.nutrition!.unit}，${day.mainRecipe.nutrition!.cookingMethod}；来源 ${day.mainRecipe.nutrition!.source} ${day.mainRecipe.nutrition!.sourceRecordId}，版本 ${day.mainRecipe.nutrition!.sourceVersion}）` : "";
-      lines.push(`### ${label} (${day.date})`);
+      lines.push(`### ${label} (${day.date})${doneDates.has(day.date) ? "（已完成，未改动）" : ""}`);
       lines.push(`- 主菜：${day.mainRecipe.name}（主动 ${day.mainRecipe.activeMinutes} 分钟，总计 ${day.mainRecipe.totalMinutes} 分钟${calText}）`);
       if (day.sideRecipe) {
         lines.push(`- 配菜：${day.sideRecipe.name}（主动 ${day.sideRecipe.activeMinutes} 分钟）`);

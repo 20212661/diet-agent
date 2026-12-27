@@ -37,6 +37,10 @@ export interface TonightRequest {
   eatAt?: string;
   /** 缺主料时多久能买到（分钟）；null 表示今晚不买菜。 */
   shoppingMinutes?: number | null;
+  /** 只在今晚避开的食材，和长期忌口一样硬过滤。 */
+  avoidFoods?: readonly string[];
+  /** 今晚一起吃的成员；不传为全家。认不出的成员会报错，不会当作没有过敏。 */
+  diningMembers?: readonly string[];
 }
 
 export interface TonightDish {
@@ -123,8 +127,9 @@ export function recommendTonight(userId: string, request: TonightRequest = {}, n
   const selected = [...new Set((request.have ?? []).map((name) => name.trim()).filter(Boolean))];
   const kitchen = store.getKitchenProfile(userId);
   const inventory = store.getIngredientInventory(userId);
-  const dining = resolveDiningMembers(userId);
-  const profile = diningProfileForMatching(userId, dining);
+  const dining = request.diningMembers ? resolveDiningMembers(userId, request.diningMembers, { onUnresolved: "strict" }) : resolveDiningMembers(userId);
+  const saved = diningProfileForMatching(userId, dining);
+  const profile = { ...saved, avoidFoods: [...(saved.avoidFoods ?? []), ...(request.avoidFoods ?? [])] };
   const timeLimit = request.tired ? Math.min(TIRED_ACTIVE_MINUTES, kitchen.maxActiveMinutes) : kitchen.maxActiveMinutes;
   const avoided = [...new Set([...(profile.allergies ?? []), ...(profile.avoidFoods ?? [])])];
 

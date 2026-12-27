@@ -109,6 +109,15 @@ export interface ConfirmStockUse {
   planKey?: string;
 }
 
+/** 时间段内最近一次还没撤销的记录；可限定某道菜。 */
+export function findStockUse(userId: string, filter: { recipeId?: string; since: string; until: string }) {
+  const rows = getDatabase().prepare(`SELECT id, date, recipe_ids_json, plan_key FROM stock_uses
+    WHERE user_id = ? AND undone_at IS NULL AND date BETWEEN ? AND ? ORDER BY created_at DESC, rowid DESC`)
+    .all(userId, filter.since, filter.until) as { id: string; date: string; recipe_ids_json: string; plan_key: string | null }[];
+  return rows.map((row) => ({ id: row.id, date: row.date, recipeIds: JSON.parse(row.recipe_ids_json) as string[], ...(row.plan_key ? { planKey: row.plan_key } : {}) }))
+    .find((row) => !filter.recipeId || row.recipeIds.includes(filter.recipeId));
+}
+
 /** 按用户确认的结果更新库存并留下撤销记录。调用方负责放进事务。 */
 export function confirmStockUse(userId: string, input: ConfirmStockUse): StockUseResult {
   const preview = previewStockUse(userId, input.recipeIds, input.date);
