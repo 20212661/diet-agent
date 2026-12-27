@@ -360,7 +360,7 @@ export function repairToolArguments(toolName: string, args: unknown, userId: str
 
 /** 类型修复本体：数组/布尔/数字的字符串形态转换与字段规范化。 */
 function applyToolTypeRepairs(toolName: string, obj: Record<string, any>): void {
-  for (const key of ["availableIngredients", "shoppingList", "cookware", "tastePreferences", "cookingPreferences", "preferredStyles", "temporaryAvoidFoods"]) {
+  for (const key of ["availableIngredients", "shoppingList", "cookware", "tastePreferences", "cookingPreferences", "preferredStyles", "temporaryAvoidFoods", "have", "excludeRecipeIds"]) {
     if (typeof obj[key] === "string") obj[key] = splitList(obj[key]);
   }
 
@@ -368,13 +368,13 @@ function applyToolTypeRepairs(toolName: string, obj: Record<string, any>): void 
     obj.foods = splitList(obj.foods).map((name: string) => ({ name, amount: "未注明" }));
   }
 
-  for (const key of ["burners", "maxActiveMinutes", "maxTotalMinutes", "timeLimitMinutes", "days", "rating", "actualActiveMinutes", "actualTotalMinutes"]) {
+  for (const key of ["burners", "maxActiveMinutes", "maxTotalMinutes", "timeLimitMinutes", "days", "rating", "actualActiveMinutes", "actualTotalMinutes", "shoppingMinutes"]) {
     if (typeof obj[key] === "string" && obj[key].trim() !== "" && !Number.isNaN(Number(obj[key]))) {
       obj[key] = Number(obj[key]);
     }
   }
 
-  for (const key of ["hasOven", "hasMicrowave", "hasRiceCooker", "replaceAvailable", "replaceShoppingList", "tooTiring", "tooManyDishes", "wouldCookAgain"]) {
+  for (const key of ["hasOven", "hasMicrowave", "hasRiceCooker", "replaceAvailable", "replaceShoppingList", "tooTiring", "tooManyDishes", "wouldCookAgain", "tired", "canShop"]) {
     if (typeof obj[key] === "string") obj[key] = parseBooleanLike(obj[key]);
   }
 

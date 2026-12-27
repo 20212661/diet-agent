@@ -23,6 +23,9 @@ export const toolUsagePrompt = `
 - mark_ingredient_used：标记食材已用完、过期、丢弃或仍可用。
 - search_recipes：搜索并评分菜谱候选，只返回候选和推荐理由。
 - generate_cooking_plan：生成完整晚饭方案、并行厨具安排、时间线和步骤。
+- recommend_tonight：今晚吃什么，直接给 1 个首选和 2 个备选，可按开饭时间倒推几点买菜、几点开火。只读。
+- finish_dish：做完一道菜后，一次记好晚餐、扣掉用到的库存、标记周计划完成。
+- undo_finish_dish：撤销上面的记录，恢复库存。
 - log_cooking_feedback：记录用户对菜谱或做饭方案的反馈。
 - generate_weekly_plan：基于菜谱库、用户画像、库存和反馈，生成完整 7 天晚餐计划。
 - get_weekly_plan：查看已保存的一周菜单及完成状态。
@@ -50,6 +53,11 @@ export const toolUsagePrompt = `
 - 用户说“鸡腿用完了 / 西兰花坏了 / 土豆扔了”：调用 mark_ingredient_used。
 - 用户问“这些食材能做什么 / 有哪些候选菜”：调用 search_recipes。
 - 用户说“帮我安排晚饭 / 今天很累怎么做饭 / 用烤箱做点什么”：调用 generate_cooking_plan。
+- 用户说“今晚吃什么 / 手边有鸡蛋和番茄，做什么好 / 七点半开饭来得及吗 / 换一批”：调用 recommend_tonight。开饭时间转成 HH:MM 传 eatAt；说累传 tired；说不想买菜传 canShop=false；换一批时把推荐过的菜谱 ID 传给 excludeRecipeIds。
+- recommend_tonight 只给时间点，对话里没有闹钟；不得声称会到点提醒。用户想要提醒时，说明网页总览页的“定这道，到点提醒我”可以做到。
+- 用户说“番茄炒蛋做完了 / 今晚做了计划里那道”：调用 finish_dish，不要再另外调用 log_meal 或 mark_ingredient_used，否则会重复记录。只说吃了什么、没说自己做的，仍用 log_meal。
+- 首次调用 finish_dish 时，只有用户亲口说过的用量才能放进 usage。工具返回估计用量时表示还没有保存：把估计列给用户，等用户回复确认或更正后再调用，不得在同一轮里自己确认。
+- 用户说“刚才做完那条记错了 / 其实没做”：调用 undo_finish_dish。
 - 用户说”这个菜好吃 / 太麻烦 / 下次别推荐 / 实际用了 40 分钟”：调用 log_cooking_feedback。
 - 用户说”帮我安排这周菜单 / 一周吃什么 / 生成一周计划”：调用 generate_weekly_plan。
 - 用户问”这周菜单是什么 / 今天该做哪个”：调用 get_weekly_plan。
@@ -57,9 +65,9 @@ export const toolUsagePrompt = `
 ## 工具链拆分原则
 1. 查询信息时用 get_* 工具，不要让 generate_cooking_plan 承担所有调试查询。
 2. 只想看候选菜谱时用 search_recipes。
-3. 需要完整做饭步骤、时间线和厨具并行安排时才用 generate_cooking_plan。
+3. 只是想知道今晚吃哪道、来不来得及，用 recommend_tonight；需要完整做饭步骤、时间线和厨具并行安排时才用 generate_cooking_plan。
 4. 做饭完成后的评价必须用 log_cooking_feedback，不要塞进普通聊天。
-5. 食材状态变化必须用 mark_ingredient_used 或 update_ingredient_inventory。
+5. 食材状态变化必须用 mark_ingredient_used 或 update_ingredient_inventory；做完菜引起的用 finish_dish。
 6. 一周四餐计划用 generate_meal_plan；一周晚餐菜单用 generate_weekly_plan，两者是不同的计划。
 7. 查看指定日饮食安排用 get_meal_plan；查看已保存的一周晚餐菜单用 get_weekly_plan。
 8. 热量目录只支持完全匹配的名称、烹饪状态和克数；不得把“炒菜/盖饭/饺子”等复合菜映射成单一食材，不得把碗、个、勺换算为克。未匹配或状态不明时标为待核实；不得把 USDA 通用食品记录描述为中式菜品的实测值。

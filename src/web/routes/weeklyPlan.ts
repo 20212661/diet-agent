@@ -125,7 +125,10 @@ export async function handleWeeklyPlanRoutes(ctx: RouteContext): Promise<boolean
             recipeIds: [recipeId, ...(side ? [side.id] : [])], date, items, planKey,
             ...(typeof payload.inventoryUpdatedAt === "string" ? { inventoryUpdatedAt: payload.inventoryUpdatedAt } : {}),
           });
-        } else if (change.status === "updated" && !completed) stock = undoStockUse(ctx.userId, { planKey });
+        } else if (change.status === "updated" && !completed) {
+          stock = undoStockUse(ctx.userId, { planKey });
+          if (stock?.mealLogId) store.undoMealLog(ctx.userId, stock.mealLogId, payload.operationId as string);
+        }
         // 库存变了，计划里的备料状态要重新算
         return { ...change, ...(stock ? { stock, plan: store.getWeeklyPlan(ctx.userId, weekStartDate) } : {}) };
       });

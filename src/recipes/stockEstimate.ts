@@ -21,6 +21,14 @@ export function parseAmount(amount: string | undefined): { value: number; gap: s
   return { value: Number(match[1]), gap: match[2]!, unit: match[3]! };
 }
 
+/** 单位换算；"斤"和"个"这类换算不了的返回 undefined。 */
+export function convertAmount(value: number, from: string, to: string): number | undefined {
+  const [a, b] = [from.trim().toLowerCase(), to.trim().toLowerCase()];
+  if (a === b) return value;
+  for (const table of [GRAMS, MILLILITRES]) if (table[a] && table[b]) return round(value * table[a] / table[b]);
+  return undefined;
+}
+
 /** 估计一餐用量；拿不准（例如一盒鸡蛋用了几分之几）返回 undefined。 */
 export function estimateUsed(name: string, value: number, unit: string): number | undefined {
   const key = unit.toLowerCase();
