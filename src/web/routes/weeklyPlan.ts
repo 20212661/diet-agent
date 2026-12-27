@@ -2,8 +2,19 @@ import type { RouteContext } from "../context.js";
 import * as store from "../../store/index.js";
 import { findRecipe, getWeeklyPlanAlternatives, replacePlanDayRecipe } from "../../services/weeklyPlanService.js";
 import { confirmStockUse, parseStockChoices, undoStockUse, type StockUseResult, type UndoStockUseResult } from "../../services/stockUse.js";
-import { isValidIsoDate } from "../../utils/date.js";
+import { addWeekShopping, generateWeekPlan } from "../../services/weekPlanner.js";
+import { todayDate } from "../../store/shared.js";
+import { addDays, isValidIsoDate, mondayOf } from "../../utils/date.js";
 import { readJson, sendJson, sendWriteError } from "../helpers/http.js";
+
+function dateList(value: unknown, weekStartDate: string): string[] {
+  if (value === undefined) return [];
+  const week = new Set(Array.from({ length: 7 }, (_, index) => addDays(weekStartDate, index)));
+  if (!Array.isArray(value) || value.length > 7 || value.some((date) => typeof date !== "string" || !week.has(date))) {
+    throw new Error("跳过或省事的日期必须在这一周内。");
+  }
+  return value as string[];
+}
 
 export async function handleWeeklyPlanRoutes(ctx: RouteContext): Promise<boolean> {
   const { request, response, url } = ctx;
@@ -25,6 +36,49 @@ export async function handleWeeklyPlanRoutes(ctx: RouteContext): Promise<boolean
     }
     const result = getWeeklyPlanAlternatives(ctx.userId, weekStartDate, date);
     sendJson(response, result.status === "ok" ? 200 : 404, result);
+    return true;
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/weekly-plan/generate") {
+    try {
+      const payload = await readJson(request);
+      const weekStartDate = payload.weekStartDate;
+      const thisMonday = mondayOf(todayDate());
+      if (typeof weekStartDate !== "string" || ![thisMonday, addDays(thisMonday, 7)].includes(weekStartDate)) {
+        throw new Error("只能生成本周或下周的菜单，请刷新后重试。");
+      }
+      if (payload.updatedAt !== null && typeof payload.updatedAt !== "string") throw new Error("计划版本无效。");
+      const skipDates = dateList(payload.skipDates, weekStartDate);
+      const tiredDates = dateList(payload.tiredDates, weekStartDate);
+      const expectedUpdatedAt = payload.updatedAt as string | null;
+      const result = await ctx.executeWebWriteOnce(url.pathname, payload, () =>
+        generateWeekPlan(ctx.userId, { weekStartDate, expectedUpdatedAt, skipDates, tiredDates }));
+      if (result.status === "conflict") sendJson(response, 409, { error: "计划已更新，请核对后再生成。", plan: result.plan });
+      else if (result.status === "nothing_to_plan") sendJson(response, 422, { error: "没有需要安排的日子。" });
+      else if (result.status === "no_match") sendJson(response, 422, { error: result.reason });
+      else sendJson(response, 200, { saved: true, plan: result.plan, emptyDates: result.emptyDates });
+    } catch (error) {
+      sendWriteError(response, error, "生成菜单失败。");
+    }
+    return true;
+  }
+
+  if (request.method === "POST" && url.pathname === "/api/shopping-list/add-from-week") {
+    try {
+      const payload = await readJson(request);
+      const { weekStartDate, updatedAt, items } = payload;
+      if (typeof weekStartDate !== "string" || !isValidIsoDate(weekStartDate) || typeof updatedAt !== "string"
+        || !Array.isArray(items) || items.length === 0 || items.length > 100 || items.some((item) => typeof item !== "string")) {
+        throw new Error("计划版本和待加入食材无效。");
+      }
+      const result = await ctx.executeWebWriteOnce(url.pathname, payload, () =>
+        addWeekShopping(ctx.userId, weekStartDate, updatedAt, items as string[]));
+      if (result.status === "conflict") sendJson(response, 409, { error: "计划已变化，请刷新后核对。", plan: result.plan });
+      else if (result.status === "invalid_items") sendJson(response, 422, { error: "备料状态已变化，请刷新后核对。" });
+      else sendJson(response, 200, { saved: true, inventory: result.inventory, plan: result.plan });
+    } catch (error) {
+      sendWriteError(response, error, "加入采购清单失败。");
+    }
     return true;
   }
 

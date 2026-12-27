@@ -27,6 +27,7 @@ import { getTasteSummary } from "../services/dishFeedback.js";
 import { handleFeedbackRoutes } from "./routes/feedback.js";
 import { handleCookedRoutes } from "./routes/cooked.js";
 import { handleTonightRoutes } from "./routes/tonight.js";
+import { addDays, mondayOf } from "../utils/date.js";
 import { handleWeeklyPlanRoutes } from "./routes/weeklyPlan.js";
 import { executeWebWriteOnce as persistWebWriteOnce } from "./writeOnce.js";
 
@@ -72,6 +73,7 @@ export function createWebServer(options: CreateWebServerOptions): Server {
       shopping: { tasks: listShoppingTasks(userId), providers: getShoppingProviders(userId), cartExperiments:listCartExperiments(userId) },
       today,
       weeklyPlan,
+      nextWeekPlan: store.getWeeklyPlan(userId, addDays(mondayOf(date), 7)),
       taste: getTasteSummary(userId),
       agent: {
         model: candidates[0]?.label ?? "未配置",

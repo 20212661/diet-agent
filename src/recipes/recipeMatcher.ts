@@ -16,6 +16,7 @@ import type {
 } from "../types/diet.js";
 import { isAvailable, isAvailableOn } from "../types/diet.js";
 import { getVerifiedCalories } from "../nutrition/nutritionEstimate.js";
+import { shortName } from "./recipeText.js";
 import { normalizeIngredientId } from "./ingredientTaxonomy.js";
 import { assessFoodSafety } from "./foodSafety.js";
 import { mainIngredientsOf } from "./mainIngredients.js";
@@ -110,7 +111,10 @@ function ingredientForm(name: string): number {
 /** 做菜用的食材匹配：同一种食材，且形态可以直接下锅顶替。 */
 export function ingredientMatched(ingredient: string, available: string[]): boolean {
   const form = ingredientForm(ingredient);
-  return available.some((name) => ingredientForm(name) === form && (form >= 0 || sameIngredientFamily(ingredient, [name])));
+  // 采购清单上用的是去掉括号说明的短名，写法一致就是同一样
+  const bought = norm(shortName(ingredient));
+  return available.some((name) => norm(name) === bought
+    || ingredientForm(name) === form && (form >= 0 || sameIngredientFamily(ingredient, [name])));
 }
 
 /** 获取快过期的食材名称列表 */

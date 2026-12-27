@@ -393,6 +393,8 @@ export interface WeeklyDayPlan {
   missingIngredients: string[];
   /** Required ingredient state: owned, already on the shopping list, or still to add. */
   ingredientReadiness?: IngredientReadiness[];
+  /** 还没做的日子里要买的主料（读取时计算；前几天会用掉的库存已扣除）。 */
+  toBuy?: string[];
   /** Explicit user action for this exact main recipe. */
   completed: boolean;
   /** Informational only: an active dinner log exists for this date. */
@@ -413,8 +415,15 @@ export interface WeeklyPlan {
   status: "active" | "archived";
   /** 生成时的用餐成员 ID（"self"+物理；缺省=仅"我"，与单人时代一致）。重校验按它重放并集。 */
   diningMembers?: string[];
+  /** 剩下几天合起来要买的主料，以及要确认家里有的调料（读取时计算）。 */
+  shopping?: WeekShopping;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface WeekShopping {
+  toBuy: Array<{ name: string; meals: number }>;
+  checkPantry: string[];
 }
 
 export interface IngredientReadiness {

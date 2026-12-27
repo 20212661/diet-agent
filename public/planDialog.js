@@ -10,6 +10,8 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
   let openedStockPreview = null;
   const isCurrent = (context) => planDialog.open && context.version === requestVersion
     && getData()?.userId === context.userId;
+  /** 本周和下周的计划分开存，按周一日期找到对应的那份。 */
+  const planKey = (weekStartDate) => getData()?.nextWeekPlan?.weekStartDate === weekStartDate ? "nextWeekPlan" : "weeklyPlan";
   function invalidateDialog() {
     requestVersion += 1;
     openedPlanContext = null;
@@ -20,7 +22,7 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
   planDialog.addEventListener("cancel", invalidateDialog);
   async function openPlanDay(date) {
     const data = getData();
-    const plan = data?.weeklyPlan;
+    const plan = [data?.weeklyPlan, data?.nextWeekPlan].find((item) => list(item?.days).some((day) => day.date === date));
     const selected = list(plan?.days).find((item) => item.date === date);
     if (!selected) return;
     const context = { version: ++requestVersion, userId: data.userId,
@@ -105,7 +107,7 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
       throw new Error(result.error || "操作失败。");
     }
     localStorage.removeItem(pending.key);
-    if (result.plan) getData().weeklyPlan = result.plan;
+    if (result.plan) getData()[planKey(result.plan.weekStartDate)] = result.plan;
     if (result.inventory) getData().inventory = result.inventory;
     renderPage();
     return result;
@@ -141,8 +143,7 @@ export function createPlanDialog({ getData, esc, list, toast, getPendingWrite, r
     const context = openedPlanContext;
     if (!context || !isCurrent(context)) return;
     const day = context.day;
-    if (getData()?.weeklyPlan?.weekStartDate !== context.weekStartDate
-      || getData()?.weeklyPlan?.updatedAt !== context.updatedAt) {
+    if (getData()?.[planKey(context.weekStartDate)]?.updatedAt !== context.updatedAt) {
       toast("计划已更新，请重新打开这一天后核对。");
       await openPlanDay(day.date);
       return;

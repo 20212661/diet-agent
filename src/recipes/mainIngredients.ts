@@ -20,12 +20,12 @@ const PANTRY_IDS = new Set([
 /** 与常备调料同 ID、但本身是一道菜的主料（分类表按过敏口径合并，这里要拆开）。 */
 const MAIN_DESPITE_ID = /^(蒜苗|蒜苔|蒜薹|尖椒|青辣椒)/;
 /** 菜谱里标着"可选"却放在必需食材里的条目。 */
-const OPTIONAL_TEXT = /可选|可不加|可不放|可以不放|不吃辣/;
+export const OPTIONAL_INGREDIENT = /可选|可不加|可不放|可以不放|不吃辣/;
 /** 小米辣会被别名"小米"归到主食。 */
 const FRESH_CHILI = /^(干)?小米[辣椒]/;
 
 export function isMainIngredient(name: string): boolean {
-  if (OPTIONAL_TEXT.test(name)) return false;
+  if (OPTIONAL_INGREDIENT.test(name)) return false;
   // 只看括号前的名字："白砂糖（中和西红柿的酸味）"是糖，不是番茄
   const text = name.trim().replace(/[（(].*$/, "").trim() || name.trim();
   if (FRESH_CHILI.test(text) || /锅$/.test(text)) return false;
