@@ -1,10 +1,12 @@
 /** finish_dish / undo_finish_dish 工具 - 做完一道菜：记晚餐、扣库存、更新周计划，可撤销。 */
 import { Type } from "typebox";
 import type { Static } from "typebox";
-import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import { finishDish, undoFinishedDish } from "../services/cookedDish.js";
 import type { StockUseRow } from "../services/stockUse.js";
+import type { ConversationEvent } from "../services/usageEvidence.js";
+import { stripInjectedContext } from "../utils/userTurnContext.js";
 import { isValidIsoDate } from "../utils/date.js";
 
 const FinishParams = Type.Object({
@@ -30,6 +32,22 @@ function estimate(item: StockUseRow): string {
   return `${item.name}：${stock}，估计${item.mode === "all" ? "用完了" : item.mode === "left" ? "还剩一些" : "没用到"}`;
 }
 
+/** 从当前会话分支取出用户原话和之前的确认清单；读不到会话时返回空，等于每次都要确认。 */
+export function conversationEvents(ctx: Pick<ExtensionContext, "sessionManager"> | undefined): ConversationEvent[] {
+  return (ctx?.sessionManager?.getBranch() ?? []).flatMap((entry): ConversationEvent[] => {
+    if (entry.type !== "message") return [];
+    const { message } = entry;
+    if (message.role === "user") {
+      const text = typeof message.content === "string" ? message.content : message.content.map((part) => part.type === "text" ? part.text : "").join("\n");
+      return [{ type: "user", text: stripInjectedContext(text) }];
+    }
+    if (message.role !== "toolResult" || (message.toolName !== "finish_dish" && message.toolName !== "undo_finish_dish")) return [];
+    const details = message.details as { saved?: boolean; undone?: boolean; recipeId?: string; items?: StockUseRow[] } | undefined;
+    if (details?.saved || details?.undone) return [{ type: "settled" }];
+    return details?.recipeId && details.items ? [{ type: "offer", recipeId: details.recipeId, items: details.items }] : [];
+  });
+}
+
 const reply = (text: string, details: Record<string, unknown>) => ({ content: [{ type: "text" as const, text }], details });
 const unknownDish = (dish: string) => `菜谱库里没有"${dish}"。可以用 log_meal 记这一餐，用 mark_ingredient_used 更新用完的食材。`;
 const whichDish = (names: string[]) => `有好几道相近的菜，请先问用户是哪一道：${names.join("、")}。`;
@@ -38,20 +56,20 @@ export const finishDishTool: ToolDefinition<typeof FinishParams> = defineTool({
   name: "finish_dish",
   label: "做完一道菜",
   description:
-    "用户说'XX做完了''今晚做了XX'时调用：一次记好晚餐、扣掉用到的库存、标记周计划完成。用量没有得到用户确认时不会保存，会返回估计值让你先问用户。",
+    "用户说'XX做完了''今晚做了XX'时调用：一次记好晚餐、扣掉用到的库存、标记周计划完成。用量在用户的话里找不到、也没经用户确认时不会保存，会返回清单让你先问用户。",
   parameters: FinishParams,
-  async execute(_toolCallId: string, params: Static<typeof FinishParams>) {
+  async execute(_toolCallId: string, params: Static<typeof FinishParams>, _signal, _onUpdate, ctx) {
     if (params.date !== undefined && !isValidIsoDate(params.date)) throw new Error("date 必须是有效的 YYYY-MM-DD 日期。");
-    const result = finishDish(params.userId, params);
+    const result = finishDish(params.userId, { ...params, events: conversationEvents(ctx) });
     switch (result.status) {
       case "not_found": return reply(unknownDish(params.dish), { saved: false, notFound: true });
       case "ambiguous": return reply(whichDish(result.names), { saved: false, clarificationRequired: true });
       case "future_date": return reply("这天还没到，不能记成已做完。请和用户核对日期。", { saved: false, clarificationRequired: true });
       case "already_done": return reply(`${result.name}这天已经记过了，没有重复记录或重复扣库存。要改用量，先用 undo_finish_dish 撤销再重记。`, { saved: false });
       case "needs_usage": return reply([
-        `还没有保存。${result.problems.length ? `${result.problems.join("；")}。` : ""}请把下面的估计用量给用户看，等用户确认或更正后，再带上 usage 调用一次：`,
+        `还没有保存。${result.problems.length ? `${result.problems.join("；")}。` : ""}请把下面的用量列给用户看，这一轮不要再调用；等用户回复确认或更正后，再带上 usage 调用一次：`,
         ...result.items.map((item) => `- ${estimate(item)}`),
-      ].join("\n"), { saved: false, clarificationRequired: true, items: result.items });
+      ].join("\n"), { saved: false, clarificationRequired: true, recipeId: result.recipeId, items: result.items });
       case "saved": return reply([
         `已记录：${result.name}。`,
         `- 晚餐：${result.mealLogged ? "已记入" : "之前已记过，没有重复记"}`,

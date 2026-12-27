@@ -1,8 +1,8 @@
 /**
  * 对话里"做完了一道菜"：记晚餐、扣库存、标记周计划完成，可一起撤销。
  *
- * 用量必须由用户说出或确认：有库存主料没交代时只返回估计值，不写任何数据。
- * 这是代码层的约束，不依赖模型是否听话。
+ * 用量必须由用户说出或确认：有库存主料没交代，或模型填的数字在对话里找不到依据，
+ * 都只返回待确认的清单，不写任何数据（见 usageEvidence）。这是代码层的约束，不依赖模型是否听话。
  */
 import * as store from "../store/index.js";
 import { getDatabase } from "../store/database.js";
@@ -11,6 +11,7 @@ import { convertAmount } from "../recipes/stockEstimate.js";
 import { ingredientMatched } from "../recipes/recipeMatcher.js";
 import type { RecipeRecord } from "../types/diet.js";
 import { addDays, mondayOf } from "../utils/date.js";
+import { unconfirmedUsage, withProposed, type ConversationEvent } from "./usageEvidence.js";
 import { confirmStockUse, findStockUse, previewStockUse, undoStockUse, type StockUseChoice, type StockUseMode, type StockUseRow } from "./stockUse.js";
 
 /** 多久以前的记录还能在对话里撤销。 */
@@ -41,7 +42,7 @@ export type FinishDishResult =
   | Exclude<FindDishResult, { status: "found" }>
   | { status: "future_date" }
   | { status: "already_done"; name: string }
-  | { status: "needs_usage"; name: string; items: StockUseRow[]; problems: string[] }
+  | { status: "needs_usage"; name: string; recipeId: string; items: StockUseRow[]; problems: string[] }
   | { status: "saved"; name: string; summary: string[]; mealLogged: boolean; planCompleted: boolean };
 
 function toChoices(rows: readonly StockUseRow[], usage: readonly DishUsage[]): { choices: StockUseChoice[]; problems: string[] } {
@@ -64,7 +65,7 @@ function toChoices(rows: readonly StockUseRow[], usage: readonly DishUsage[]): {
   return { choices: [...choices.values()], problems };
 }
 
-export function finishDish(userId: string, input: { dish: string; date?: string; usage?: readonly DishUsage[] }): FinishDishResult {
+export function finishDish(userId: string, input: { dish: string; date?: string; usage?: readonly DishUsage[]; events: readonly ConversationEvent[] }): FinishDishResult {
   const found = findDish(userId, input.dish);
   if (found.status !== "found") return found;
   const { recipe } = found;
@@ -81,7 +82,12 @@ export function finishDish(userId: string, input: { dish: string; date?: string;
   const { choices, problems } = toChoices(preview.items, input.usage ?? []);
   const answered = new Set(choices.map((choice) => choice.id));
   const pending = preview.items.filter((item) => item.mode !== "none" && !answered.has(item.id));
-  if (pending.length > 0 || problems.length > 0) return { status: "needs_usage", name, items: preview.items, problems };
+  const dishNames = [input.dish.trim(), recipe.name, ...(planDay?.sideRecipe ? [planDay.sideRecipe.name] : [])];
+  const unconfirmed = unconfirmedUsage({ events: input.events, recipeId: recipe.id, dishNames, rows: preview.items, choices });
+  if (unconfirmed.length > 0) problems.push(`${unconfirmed.join("、")}的用量用户没有说过，也还没有确认`);
+  if (pending.length > 0 || problems.length > 0) {
+    return { status: "needs_usage", name, recipeId: recipe.id, items: withProposed(preview.items, choices), problems };
+  }
 
   return getDatabase().transaction((): FinishDishResult => {
     const logged = store.getMealLogsByDate(userId, date).some((meal) => meal.mealType === "dinner" && meal.foods.some((food) => food.name.trim() === recipe.name));
