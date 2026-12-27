@@ -59,6 +59,11 @@ export function currentDateTimeContext(now = new Date()): string {
   return `〔当前时间：${year}-${month}-${day} ${WEEKDAY_LABELS[now.getDay()]} ${hour}:${minute}（${timezone}）〕`;
 }
 
+/** 还原用户原话：去掉每轮注入在消息前面的当前时间和任务状态块。 */
+export function stripInjectedContext(text: string): string {
+  return text.replace(/^〔当前时间：[^〕]*〕\n\n/, "").replace(/^【已保存的任务状态】[\s\S]*?\n\n/, "");
+}
+
 /**
  * 兜底校验用：回复是否声称"已记录/记下了"，但可能实际没有落库。
  * 按句检测：句子含完成态声称词且不含否定词（没/未/别/不）。

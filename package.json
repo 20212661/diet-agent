@@ -33,6 +33,7 @@
     "doctor:dev": "tsx src/doctor.ts",
     "eval": "tsx scripts/run-eval.ts",
     "eval:agent": "tsx scripts/run-agent-eval.ts --live",
+    "eval:dinner": "tsx scripts/run-agent-eval.ts --live --only dinner --repeat 1",
     "eval:safety": "tsx scripts/run-safety-eval.ts --live",
     "eval:import": "tsx scripts/run-import-eval.ts --live",
     "eval:compact": "tsx scripts/run-compact-eval.ts --live",

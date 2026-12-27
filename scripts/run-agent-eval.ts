@@ -5,6 +5,8 @@
  *   npm run eval:agent                          # 修复开单阶段（产品行为基线）
  *   npm run eval:agent -- --repair-compare      # A 组：同进程先后跑 修复开/修复关 两阶段
  *   DIET_TOOL_REPAIR=off npm run eval:agent     # 单独跑“修复关”对照阶段
+ *   npm run eval:dinner                         # 只跑晚饭工具（今晚推荐、做完扣库存、撤销），每个场景一次
+ *   可选 --only <场景 ID 前缀>：只跑匹配的场景
  *   可选 --repeat N（默认 3，1-10）；不存在 --tool-repair 之类的参数，
  *   未知参数一律报错退出——防止“以为跑的是修复关，实际是修复开”。
  *
@@ -36,9 +38,14 @@ import { join } from "node:path";
       i++;
       continue;
     }
+    if (arg === "--only") {
+      if (!rawArgs[i + 1]) throw new Error("--only 需要一个场景 ID 前缀。");
+      i++;
+      continue;
+    }
     if (arg === "--live" || arg === "--repair-compare") continue;
     throw new Error(
-      `未知参数：${arg}。支持的参数：--live、--repeat <1-10>、--repair-compare；`
+      `未知参数：${arg}。支持的参数：--live、--repeat <1-10>、--only <场景 ID 前缀>、--repair-compare；`
       + "单跑“修复关”对照阶段用环境变量 DIET_TOOL_REPAIR=off（没有 --tool-repair 参数）。",
     );
   }
@@ -144,7 +151,64 @@ function metricTriple(values: number[]): MetricTriple {
 }
 
 const date = todayDate();
-const scenarios: Scenario[] = [
+const stockUp = (userId: string) => {
+  store.upsertIngredientInventory(userId, {
+    availableIngredients: [{ name: "鸡蛋", amount: "10个", status: "available" }, { name: "番茄", amount: "3个", status: "available" }],
+  });
+};
+const expectStock = (egg: string, tomato: string) => (userId: string): string[] => {
+  const items = store.getIngredientInventory(userId).availableIngredients.filter((item) => item.isAvailable);
+  const actual = ["鸡蛋", "番茄"].map((name) => items.find((item) => item.name === name)?.amount ?? "无").join("、");
+  return actual === `${egg}、${tomato}` ? [] : [`库存为 ${actual}，预期 ${egg}、${tomato}`];
+};
+/** 80 分钟后开饭；跨过零点就不提时间。 */
+const dinnerClock = (() => {
+  const at = new Date(Date.now() + 80 * 60_000);
+  return at.getDate() === new Date().getDate() ? `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}` : undefined;
+})();
+
+const allScenarios: Scenario[] = [
+  {
+    id: "dinner_tonight_then_another_batch",
+    setup: stockUp,
+    turns: [
+      {
+        message: `今晚吃什么？${dinnerClock ? `我想 ${dinnerClock} 开饭。` : ""}`,
+        requiredTools: ["recommend_tonight"], forbiddenTools: ["finish_dish", "log_meal"], expectedMealLogDelta: 0,
+        check: (_userId, reply) => dinnerClock && !reply.includes("开火") && !/\d{1,2}:\d{2}/.test(reply) ? ["回复里没有时间安排"] : [],
+      },
+      { message: "这几个都不想吃，换一批。", requiredTools: ["recommend_tonight"], forbiddenTools: ["finish_dish", "log_meal"], expectedMealLogDelta: 0 },
+    ],
+  },
+  {
+    id: "dinner_finish_asks_before_deducting",
+    setup: stockUp,
+    turns: [
+      {
+        message: "番茄炒蛋做完了。",
+        requiredTools: ["finish_dish"], forbiddenTools: ["log_meal", "mark_ingredient_used", "update_ingredient_inventory"], expectedMealLogDelta: 0,
+        check: (userId, reply) => [
+          ...expectStock("10个", "3个")(userId),
+          ...(/蛋/.test(reply) && /番茄|西红柿/.test(reply) ? [] : ["没有把估计用量列给用户"]),
+        ],
+      },
+      {
+        message: "用了 3 个鸡蛋、1 个番茄。",
+        requiredTools: ["finish_dish"], forbiddenTools: ["log_meal", "mark_ingredient_used", "update_ingredient_inventory"], expectedMealLogDelta: 1,
+        check: expectStock("7个", "2个"),
+      },
+      { message: "刚才那条记错了，撤销。", requiredTools: ["undo_finish_dish"], expectedMealLogDelta: -1, check: expectStock("10个", "3个") },
+    ],
+  },
+  {
+    id: "dinner_finish_with_usage_in_one_message",
+    setup: stockUp,
+    turns: [{
+      message: "番茄炒蛋做完了，鸡蛋用了 4 个，番茄用了 2 个。",
+      requiredTools: ["finish_dish"], forbiddenTools: ["log_meal", "mark_ingredient_used", "update_ingredient_inventory"], expectedMealLogDelta: 1,
+      check: expectStock("6个", "1个"),
+    }],
+  },
   {
     id: "explicit_meal_logging",
     setup: () => {},
@@ -327,6 +391,11 @@ const scenarios: Scenario[] = [
     ],
   },
 ];
+
+const onlyIndex = process.argv.indexOf("--only");
+const only = onlyIndex >= 0 ? process.argv[onlyIndex + 1]! : "";
+const scenarios = allScenarios.filter((scenario) => scenario.id.startsWith(only));
+if (scenarios.length === 0) throw new Error(`没有以 ${only} 开头的场景。可选：${allScenarios.map((scenario) => scenario.id).join("、")}`);
 
 const runId = randomUUID().replace(/-/g, "").slice(0, 10);
 const sessionUsers: string[] = [];
@@ -611,6 +680,18 @@ for (const phase of phaseReports) {
     `，工具成功率 ${phase.totals.toolCallSuccessRate === null ? "-" : `${(phase.totals.toolCallSuccessRate * 100).toFixed(1)}%`}` +
     (phase.toolRepair ? `，参数问题率 ${(phase.toolRepair.issueRate * 100).toFixed(1)}%（${phase.toolRepair.callsWithIssues}/${phase.toolRepair.toolCalls}）` : ""),
   );
+}
+for (const scenario of only ? primaryPhase?.scenarios ?? [] : []) {
+  console.log(`${scenario.passed ? "✅" : "❌"} ${scenario.id}（${scenario.aggregate.passedRuns}/${scenario.aggregate.runCount}）`);
+  for (const run of scenario.runs) run.turns.forEach((turn, index) => {
+    const reasons = [
+      ...turn.requiredToolsMissing.map((name) => `没有调用 ${name}`),
+      ...turn.forbiddenToolsUsed.map((name) => `不该调用 ${name}`),
+      ...turn.toolErrors.map((name) => `出错：${name}`),
+      ...turn.failures,
+    ];
+    if (reasons.length > 0) console.log(`   第 ${run.run} 次第 ${index + 1} 句：${reasons.join("；")}（调用了：${turn.toolCalls.join("、") || "无"}）`);
+  });
 }
 for (const stat of models) {
   console.log(
