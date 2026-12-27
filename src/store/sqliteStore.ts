@@ -27,7 +27,7 @@ export {
   getMealLogsByDate,
   getTodaySummary,
 } from "./repositories/mealRepository.js";
-export { addCookingFeedback, getCookingFeedback } from "./repositories/feedbackRepository.js";
+export { addCookingFeedback, deleteCookingFeedback, getCookingFeedback } from "./repositories/feedbackRepository.js";
 export { getRecipeBook, getRecipeById, upsertRecipe } from "./repositories/recipeRepository.js";
 export {
   confirmDismissedAllergenWarning,

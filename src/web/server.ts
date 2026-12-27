@@ -23,6 +23,8 @@ import { handleMealRoutes } from "./routes/meals.js";
 import { handleHouseholdRoutes } from "./routes/household.js";
 import { handleProfileRoutes } from "./routes/profile.js";
 import { handleRecipeImportRoutes } from "./routes/recipes.js";
+import { getTasteSummary } from "../services/dishFeedback.js";
+import { handleFeedbackRoutes } from "./routes/feedback.js";
 import { handleCookedRoutes } from "./routes/cooked.js";
 import { handleTonightRoutes } from "./routes/tonight.js";
 import { handleWeeklyPlanRoutes } from "./routes/weeklyPlan.js";
@@ -70,6 +72,7 @@ export function createWebServer(options: CreateWebServerOptions): Server {
       shopping: { tasks: listShoppingTasks(userId), providers: getShoppingProviders(userId), cartExperiments:listCartExperiments(userId) },
       today,
       weeklyPlan,
+      taste: getTasteSummary(userId),
       agent: {
         model: candidates[0]?.label ?? "未配置",
         status: modelStatus,
@@ -102,6 +105,7 @@ export function createWebServer(options: CreateWebServerOptions): Server {
     handleDashboardRoutes,
     handleTonightRoutes,
     handleCookedRoutes,
+    handleFeedbackRoutes,
     // 用户菜谱路由先于 weeklyPlan 注册：/api/recipes/mine 等需在其 /api/recipes/:id 兜底前认领
     handleRecipeImportRoutes,
     handleWeeklyPlanRoutes,

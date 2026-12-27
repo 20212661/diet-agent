@@ -1,4 +1,5 @@
 import { clock, createDinnerReminder, dinnerEvents } from "./dinnerReminder.js";
+import { createDishReview } from "./dishReview.js";
 import { fetchStockUse, readStockUse, stockUseForm } from "./stockUse.js";
 import { esc, list } from "./viewFormatters.js";
 
@@ -27,6 +28,7 @@ export function createTonightController({ root, getData, refreshData, getPending
   let busy = false;
   let requestVersion = 0;
   const reminder = createDinnerReminder({ root, toast });
+  const review = createDishReview({ root, getTaste: () => getData()?.taste, getUserId: () => getData()?.userId, write, refreshData, run, toast });
 
   function reset(userId) {
     boundUser = userId;
@@ -62,6 +64,7 @@ export function createTonightController({ root, getData, refreshData, getPending
     const listed = dish.missing.filter((item) => item.alreadyListed);
     const facts = [
       dish.uses.length ? `用到你的：${dish.uses.join("、")}` : "",
+      list(dish.why).length ? `推荐理由：${dish.why.join("；")}` : "",
       dish.missing.length ? "" : "主料齐了",
       toBuy.length ? `还差：${toBuy.map((item) => item.name).join("、")}` : "",
       listed.length ? `已在采购清单：${listed.map((item) => item.name).join("、")}` : "",
@@ -98,7 +101,7 @@ export function createTonightController({ root, getData, refreshData, getPending
 
   function render(data) {
     if (boundUser !== data.userId) reset(data.userId);
-    return `<section class="tonight-panel" aria-label="今晚吃什么"><h2>今晚吃什么</h2><p class="tonight-intro">点一下手边有的主料，直接给你一个答案。</p>${reminder.render()}<div data-tonight-picker>${pickerMarkup(data)}</div><div data-tonight-result aria-live="polite">${resultMarkup()}</div></section>`;
+    return `<section class="tonight-panel" aria-label="今晚吃什么"><h2>今晚吃什么</h2><p class="tonight-intro">点一下手边有的主料，直接给你一个答案。</p>${reminder.render()}${review.renderPending()}<div data-tonight-picker>${pickerMarkup(data)}</div><div data-tonight-result aria-live="polite">${resultMarkup()}</div>${review.renderLearned()}</section>`;
   }
 
   const rerenderPicker = () => { const area = root.querySelector("[data-tonight-picker]"); if (area) area.innerHTML = pickerMarkup(getData()); };

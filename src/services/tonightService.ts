@@ -10,10 +10,12 @@ import { todayDate } from "../store/shared.js";
 import { isAvailable, type IngredientItem, type RecipeRecord } from "../types/diet.js";
 import { recipeBlockReason } from "../recipes/executionConstraints.js";
 import { normalizeIngredientId } from "../recipes/ingredientTaxonomy.js";
+import { learnFromFeedback } from "../recipes/learnedPreference.js";
 import { isMainIngredient, mainIngredientsOf } from "../recipes/mainIngredients.js";
 import { ingredientMatched, matchRecipes, type MatchRecipeResult } from "../recipes/recipeMatcher.js";
 import { rejectedRecipeIdsForUser } from "../tasks/taskStateService.js";
 import { advancePrepOf, buildSchedule, clockLabel, parseEatAt, type AdvancePrep, type DinnerSchedule } from "./dinnerSchedule.js";
+import { unwantedRecipeIds } from "./dishFeedback.js";
 import { diningProfileForMatching, resolveDiningMembers } from "./household.js";
 
 /** 累的时候主动操作不超过这个时长。 */
@@ -49,6 +51,8 @@ export interface TonightDish {
   checkPantry: string[];
   ingredients: string[];
   steps: string[];
+  /** 从评价里学到的加分理由。 */
+  why: string[];
   schedule: DinnerSchedule;
   /** 标称总时长之外的提前准备（泡发、腌制、吐沙）。 */
   advancePrep?: AdvancePrep;
@@ -107,7 +111,7 @@ interface Timing {
   advancePrep?: AdvancePrep;
 }
 
-function toDish(match: MatchRecipeResult, ownedNames: readonly string[], listedNames: string[], timing: Timing): TonightDish {
+function toDish(match: MatchRecipeResult, ownedNames: readonly string[], listedNames: string[], timing: Timing, why: string[]): TonightDish {
   const { recipe, ingredientReadiness } = match;
   const missing = ingredientReadiness.filter((item) => item.status !== "owned");
   const mains = mainIngredientsOf(recipe.ingredients);
@@ -122,6 +126,7 @@ function toDish(match: MatchRecipeResult, ownedNames: readonly string[], listedN
     checkPantry: missing.filter((item) => !isMainIngredient(item.ingredient)).map((item) => shortName(item.ingredient)),
     ingredients: recipe.ingredients.map(plainText).filter(Boolean),
     steps: recipe.steps.map(plainText).filter(Boolean),
+    why,
     schedule: timing.schedule,
     ...(timing.advancePrep ? { advancePrep: { ...timing.advancePrep, step: plainText(timing.advancePrep.step) } } : {}),
   };
@@ -152,6 +157,9 @@ export function recommendTonight(userId: string, request: TonightRequest = {}, n
     store.getMealLogsByDate(userId, day).flatMap((meal) => meal.foods.map((food) => food.name.trim()))));
 
   const dinnerRecipes = store.getRecipeBookForUser(userId).filter((recipe) => recipe.mealTypes.includes("dinner"));
+  const feedback = store.getCookingFeedback(userId);
+  const learned = learnFromFeedback(feedback, dinnerRecipes);
+  const unwanted = unwantedRecipeIds(feedback, dinnerRecipes);
   const eligible = matchRecipes({
     recipes: dinnerRecipes,
     rejectedRecipeIds: rejectedRecipeIdsForUser(userId),
@@ -161,11 +169,11 @@ export function recommendTonight(userId: string, request: TonightRequest = {}, n
     kitchenProfile: kitchen,
     userProfile: profile,
     diningMembers: dining,
-    feedback: store.getCookingFeedback(userId),
+    feedback,
     timeLimitMinutes: timeLimit,
     energyLevel: request.tired ? "low" : undefined,
     date,
-  }).filter(({ recipe }) => !excluded.has(recipe.id) && !recentlyEaten.has(recipe.name)
+  }).filter(({ recipe }) => !excluded.has(recipe.id) && !unwanted.has(recipe.id) && !recentlyEaten.has(recipe.name)
     && !recipeBlockReason(recipe, kitchen, profile, timeLimit));
 
   const timingOf = (match: MatchRecipeResult): Timing => {
@@ -215,7 +223,7 @@ export function recommendTonight(userId: string, request: TonightRequest = {}, n
   }
 
   return {
-    dishes: picked.map(({ match, timing }) => toDish(match, owned.map((item) => item.name), listedNames, timing)),
+    dishes: picked.map(({ match, timing }) => toDish(match, owned.map((item) => item.name), listedNames, timing, learned.adjust(match.recipe).pros)),
     avoided,
     ...(picked.length === 0 ? { emptyReason: explainEmpty() } : {}),
   };

@@ -210,6 +210,8 @@ function saveInventory(userId: string, current: IngredientInventory, available: 
 export interface UndoStockUseResult {
   inventory: IngredientInventory;
   mealLogId?: string;
+  /** 实际还原了几样。 */
+  restored: number;
   /** 之后又被改过、没法安全还原的食材，需要用户自己核对。 */
   skipped: string[];
 }
@@ -245,7 +247,7 @@ export function undoStockUse(userId: string, by: { id: string } | { planKey: str
   }
   if (changes.length > skipped.length) inventory = saveInventory(userId, inventory, available, shopping);
   db.prepare("UPDATE stock_uses SET undone_at = ? WHERE id = ?").run(nowISO(), row.id);
-  return { inventory, ...(row.meal_log_id ? { mealLogId: row.meal_log_id } : {}), skipped };
+  return { inventory, ...(row.meal_log_id ? { mealLogId: row.meal_log_id } : {}), restored: changes.length - skipped.length, skipped };
 }
 
 /** 校验网页传来的确认结果。 */

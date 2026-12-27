@@ -19,6 +19,7 @@ import { getVerifiedCalories } from "../nutrition/nutritionEstimate.js";
 import { normalizeIngredientId } from "./ingredientTaxonomy.js";
 import { assessFoodSafety } from "./foodSafety.js";
 import { mainIngredientsOf } from "./mainIngredients.js";
+import { feedbackMatcher, learnFromFeedback } from "./learnedPreference.js";
 import { resurfaceDismissedWarnings, resurfaceReason } from "./allergenResurface.js";
 import type { DiningMember } from "../services/diningMembers.js";
 
@@ -172,6 +173,10 @@ export function matchRecipesDetailed(input: MatchRecipeInput): MatchRecipeOutcom
   const targetActive = timeLimitMinutes ?? kitchenProfile.maxActiveMinutes;
   const targetTotal = kitchenProfile.maxTotalMinutes;
   const currentGoal = userProfile?.goal;
+
+  const newestFeedback = [...feedback].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const isFeedbackFor = feedbackMatcher(recipes);
+  const learned = learnFromFeedback(feedback, recipes);
 
   const results: MatchRecipeResult[] = [];
   const blockers = new Set<string>();
@@ -426,13 +431,9 @@ export function matchRecipesDetailed(input: MatchRecipeInput): MatchRecipeOutcom
     }
 
     // ========== 7. 用户反馈 ==========
-    const relatedFeedback = feedback.filter(
-      (fb) =>
-        fb.recipeName &&
-        (fb.recipeName.includes(recipe.name) || recipe.name.includes(fb.recipeName))
-    );
-
-    for (const fb of relatedFeedback) {
+    // 只看最近一次：同一道菜反复反馈不累加，改主意了以最新的为准
+    const fb = newestFeedback.find((item) => isFeedbackFor(item, recipe));
+    if (fb) {
       if (fb.wouldCookAgain === true) {
         score += 8;
         reasons.push("你之前反馈下次还可以做");
@@ -450,14 +451,19 @@ export function matchRecipesDetailed(input: MatchRecipeInput): MatchRecipeOutcom
         reasons.push(`上次评分 ${fb.rating}/5，评价较低`);
       }
       if (fb.tooTiring) {
-        score -= 6;
+        // 要压得过"主料刚好齐全"的优势，否则说了累下次还是它排第一
+        score -= 18;
         reasons.push("上次反馈太累/太麻烦");
       }
       if (fb.tooManyDishes) {
-        score -= 4;
+        score -= 8;
         reasons.push("上次反馈洗碗太多");
       }
     }
+    // 多道菜指向同一结论时，推广到相似的菜
+    const adjustment = learned.adjust(recipe);
+    score += adjustment.delta;
+    reasons.push(...adjustment.reasons);
 
     // ========== 8. 低能量模式 ==========
     if (energyLevel === "low") {
