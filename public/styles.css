@@ -105,6 +105,10 @@ button,input,textarea{font-family:inherit}
 .cook-timer span{flex:1;min-width:0}
 .cook-timer strong{font-size:20px;font-variant-numeric:tabular-nums}
 .cook-timer .secondary-button{min-height:44px;padding:8px 14px;font-size:14px;background:#fff}
+.cook-timer small{display:block;margin-top:2px;color:#5c675b;font-size:12px}
+.timer-dock{position:fixed;z-index:7;left:50%;bottom:20px;transform:translateX(-50%);width:min(460px,calc(100vw - 24px));max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:11px;background:#f1f6ee;box-shadow:0 8px 28px rgba(36,42,37,.18)}
+.timer-dock[hidden]{display:none}
+.timer-dock .cook-timer:last-child{border-bottom:0}
 .cook-timer.rang{background:#8a3f22;color:#fff}
 .cook-body{flex:1;min-height:0;overflow:auto;width:100%;max-width:760px;margin:0 auto;padding:24px 18px}
 .cook-kicker{margin:0 0 14px;color:#5c675b;font-size:15px}
@@ -153,6 +157,8 @@ body.pair-page{display:grid;grid-template-columns:minmax(0,360px);place-content:
   .phone-tabs button{display:grid;justify-items:center;align-content:center;gap:2px;height:61px;padding:0;border:0;background:none;color:#5c675b;font-size:12px}
   .phone-tabs span{font-size:19px;line-height:1.2}
   .phone-tabs [aria-current]{color:var(--green-dark);font-weight:700}
+  .timer-dock{bottom:calc(70px + env(safe-area-inset-bottom))}
+  .cook-timer small{font-size:13px}
   .toast{bottom:calc(76px + env(safe-area-inset-bottom));font-size:14px}
   .composer-hints span{display:none}
   .intro-row{flex-wrap:wrap}

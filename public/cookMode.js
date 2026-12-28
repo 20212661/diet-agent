@@ -4,6 +4,7 @@ const STORAGE_KEY = "diet-agent:cooking";
 /** 超过这么久没动过的进度不再接着用。 */
 const RESUME_MS = 4 * 60 * 60 * 1000;
 const RING_MS = 60_000;
+const SYNC_MS = 4_000;
 const NUMBERS = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10, 十五: 15, 二十: 20, 三十: 30, 四十: 40 };
 const SECONDS = { 秒: 1, 分钟: 60, 小时: 3600 };
 
@@ -34,11 +35,17 @@ function countdown(milliseconds) {
 }
 
 /** 全屏分步做菜：一屏一步、大字大按钮、可同时开几个计时，刷新后接着做。 */
-export function createCookMode({ toast = () => {} } = {}) {
+export function createCookMode({ getUserId = () => null } = {}) {
   let dialog = null;
   let session = null;
-  /** 计时不跟着页面走：退出做菜页、换一道菜或刷新后仍然会响。 */
+  /** 计时不跟着页面走：退出做菜页、换一道菜或刷新后仍然会响。synced 表示电脑上的程序也在计。 */
   let timers = [];
+  /** 刚在这里关掉的，免得还在路上的旧答复又把它带回来。 */
+  const dismissed = new Set();
+  /** 电脑能不能放出铃声：true / false / null（还没试过）。 */
+  let computerSound = null;
+  let syncing = null;
+  let dock = null;
   /** 做到哪道菜的第几步。 */
   let progress = null;
   let ticker = null;
@@ -58,11 +65,15 @@ export function createCookMode({ toast = () => {} } = {}) {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
       if (!saved || Date.now() - saved.savedAt > RESUME_MS) return;
       if (typeof saved.key === "string") progress = { key: saved.key, step: Number(saved.step) || 0 };
-      timers = list(saved.timers).filter((timer) => Number.isFinite(timer?.endsAt)).map((timer) => ({ ...timer, id: String(timer.id), step: Number(timer.step) }));
+      timers = list(saved.timers).filter((timer) => Number.isFinite(timer?.endsAt)).map((timer) => ({ id: String(timer.id), text: String(timer.text ?? "计时"), endsAt: timer.endsAt, rang: Boolean(timer.rang), synced: Boolean(timer.synced) }));
     } catch {}
   }
 
+  const onComputer = () => ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+
   function beep() {
+    // 电脑上的程序已经在响，同一台电脑的网页就不再叠一层
+    if (onComputer() && computerSound && ringing().every((timer) => timer.synced)) return;
     try {
       for (let index = 0; index < 4; index++) {
         const sound = audio.createOscillator();
@@ -77,7 +88,15 @@ export function createCookMode({ toast = () => {} } = {}) {
     try { navigator.vibrate?.([300, 150, 300]); } catch {}
   }
 
-  const timerMarkup = () => timers.map((timer) => `<div class="cook-timer${timer.rang ? " rang" : ""}" role="${timer.rang ? "alert" : "timer"}"><span>${esc(timer.title)}第 ${timer.step} 步 · ${esc(timer.label)}</span><strong data-cook-left="${esc(timer.id)}">${timer.rang ? "时间到" : countdown(timer.endsAt - Date.now())}</strong><button type="button" class="secondary-button" data-cook-clear="${esc(timer.id)}">${timer.rang ? "知道了" : "取消"}</button></div>`).join("");
+  /** 说清楚到点时谁会响，别让人以为电脑也在计。 */
+  function soundNote(timer) {
+    if (timer.rang) return "";
+    if (!timer.synced) return onComputer() ? "" : "没连上电脑，只在这台手机上响";
+    if (computerSound === false) return "电脑放不出声音，只会在屏幕上提示";
+    return onComputer() ? "" : computerSound ? "电脑也会响，可以锁屏" : "电脑也在计时，可以锁屏";
+  }
+
+  const timerMarkup = () => timers.map((timer) => `<div class="cook-timer${timer.rang ? " rang" : ""}" role="${timer.rang ? "alert" : "timer"}"><span>${esc(timer.text)}${soundNote(timer) ? `<small>${soundNote(timer)}</small>` : ""}</span><strong data-cook-left="${esc(timer.id)}">${timer.rang ? "时间到" : countdown(timer.endsAt - Date.now())}</strong><button type="button" class="secondary-button" data-cook-clear="${esc(timer.id)}">${timer.rang ? "知道了" : "取消"}</button></div>`).join("");
 
   function stepMarkup() {
     const { step, steps, ingredients } = session;
@@ -103,15 +122,13 @@ export function createCookMode({ toast = () => {} } = {}) {
     const due = timers.filter((timer) => !timer.rang && timer.endsAt <= Date.now());
     for (const timer of due) timer.rang = true;
     for (const timer of timers) {
-      const node = timer.rang ? null : dialog?.querySelector(`[data-cook-left="${CSS.escape(timer.id)}"]`);
+      const node = timer.rang ? null : (dialog?.open ? dialog : dock)?.querySelector(`[data-cook-left="${CSS.escape(timer.id)}"]`);
       if (node) node.textContent = countdown(timer.endsAt - Date.now());
     }
     if (due.length) { save(); renderTimers(); }
     if (due.length || (ringing().length && Date.now() - lastBeep > 5000)) {
       lastBeep = Date.now();
       beep();
-      const timer = due[0] ?? ringing()[0];
-      if (!dialog?.open) toast(`时间到：${timer.title}第 ${timer.step} 步，${timer.label}`);
     }
     if (!dialog?.open && !timers.some((timer) => !timer.rang) && !ringing().length) { clearInterval(ticker); ticker = null; }
   }
@@ -120,15 +137,93 @@ export function createCookMode({ toast = () => {} } = {}) {
     ticker ??= setInterval(tick, 500);
   }
 
-  const renderTimers = () => { if (dialog?.open) dialog.querySelector("[data-cook-timers]").innerHTML = timerMarkup(); };
+  /** 做菜页里显示在顶部；不在做菜页时浮在页面底部，电脑上也能看到手机开的计时。 */
+  function renderTimers() {
+    if (dialog?.open) dialog.querySelector("[data-cook-timers]").innerHTML = timerMarkup();
+    if (!dock) {
+      if (!timers.length) return;
+      dock = document.createElement("div");
+      dock.className = "timer-dock";
+      dock.setAttribute("aria-label", "做菜计时");
+      dock.addEventListener("click", onClick);
+      document.body.append(dock);
+    }
+    dock.hidden = Boolean(dialog?.open) || !timers.length;
+    dock.innerHTML = dock.hidden ? "" : timerMarkup();
+  }
+
+  async function call(path, method = "GET", body) {
+    const response = await fetch(`/api/timers${path}`, { method, cache: "no-store",
+      ...(method === "GET" ? {} : { headers: { "Content-Type": "application/json", "X-Diet-User-Id": encodeURIComponent(getUserId() ?? "") } }),
+      ...(body ? { body: JSON.stringify(body) } : {}) });
+    if (!response.ok) throw new Error(String(response.status));
+    return response.json();
+  }
+
+  /** 和电脑上的程序对一遍：补登记、收下别处开的、去掉别处关的。 */
+  async function syncOnce() {
+    const before = JSON.stringify([timers, computerSound]);
+    try {
+      let state = await call("");
+      const known = new Set([...state.timers.map((timer) => timer.id), ...state.cleared]);
+      for (const id of dismissed) if (state.timers.some((timer) => timer.id === id)) state = await call(`/${encodeURIComponent(id)}`, "DELETE");
+      for (const timer of timers.filter((item) => !item.rang && !known.has(item.id))) {
+        const seconds = (timer.endsAt - Date.now()) / 1000;
+        if (seconds > 0) state = await call("", "POST", { id: timer.id, label: timer.text, seconds });
+      }
+      const cleared = new Set(state.cleared);
+      timers = timers.filter((timer) => !cleared.has(timer.id));
+      for (const remote of state.timers) {
+        if (dismissed.has(remote.id)) continue;
+        const endsAt = Date.now() + remote.remainingMs;
+        const local = timers.find((timer) => timer.id === remote.id);
+        if (!local) timers.push({ id: remote.id, text: remote.label, endsAt, rang: remote.rang, synced: true });
+        else {
+          local.synced = true;
+          if (Math.abs(local.endsAt - endsAt) > 1500) local.endsAt = endsAt;
+        }
+      }
+      computerSound = state.sound;
+    } catch {
+      for (const timer of timers) timer.synced = false;
+    }
+    if (JSON.stringify([timers, computerSound]) === before) return;
+    save();
+    renderTimers();
+    if (timers.length) startTicking();
+  }
+
+  function sync() {
+    if (!getUserId()) return;
+    // 正在对的时候又有改动：对完再对一遍
+    if (syncing) { syncing.again = true; return; }
+    const run = { again: false };
+    syncing = run;
+    syncOnce().finally(() => {
+      syncing = null;
+      if (run.again) sync();
+    });
+  }
 
   /** 局域网 http 下多数手机不支持防熄屏，拿不到就算了。 */
   async function keepAwake() {
     try { wakeLock = await navigator.wakeLock?.request("screen"); } catch {}
   }
 
+  function dismiss(ids) {
+    for (const id of ids) {
+      dismissed.add(id);
+      // 没连上也没关系，下次对的时候会再关一次
+      call(`/${encodeURIComponent(id)}`, "DELETE").catch(() => {});
+    }
+    timers = timers.filter((timer) => !dismissed.has(timer.id));
+    save();
+    renderTimers();
+  }
+
   function stop() {
     session = null;
+    renderTimers();
     try { wakeLock?.release(); } catch {}
     wakeLock = null;
   }
@@ -147,18 +242,17 @@ export function createCookMode({ toast = () => {} } = {}) {
       // 手机浏览器只允许在点击时开启声音
       try { audio ??= new (window.AudioContext ?? window.webkitAudioContext)(); audio.resume(); } catch {}
       const seconds = Number(start.dataset.cookTimer);
-      timers.push({ id: String(Date.now()), title: `${session.title} `, step: session.step, label: start.dataset.cookLabel, endsAt: Date.now() + seconds * 1000, rang: false });
+      timers.push({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`, text: `${session.title} 第 ${session.step} 步 · ${start.dataset.cookLabel}`, endsAt: Date.now() + seconds * 1000, rang: false, synced: false });
       save();
-      renderTimers();
+      startTicking();
+      sync();
     } else if (clear) {
-      timers = timers.filter((timer) => timer.id !== clear.dataset.cookClear);
-      save();
-      renderTimers();
+      dismiss([clear.dataset.cookClear]);
     } else if (event.target.closest("[data-cook-finish]")) {
       const { onFinish } = session;
       progress = null;
-      timers = timers.filter((timer) => !timer.rang);
       save();
+      dismiss(timers.filter((timer) => timer.rang).map((timer) => timer.id));
       dialog.close();
       onFinish?.();
     } else if (event.target.closest("[data-cook-close]")) dialog.close();
@@ -178,6 +272,7 @@ export function createCookMode({ toast = () => {} } = {}) {
     session = { key, title, steps, onFinish, ingredients: [...new Set(recipes.flatMap((recipe) => list(recipe.ingredients)))], step: progress?.key === key ? Math.min(progress.step, steps.length) : 0 };
     render();
     if (!dialog.open) dialog.showModal();
+    renderTimers();
     startTicking();
     tick();
     keepAwake();
@@ -185,5 +280,8 @@ export function createCookMode({ toast = () => {} } = {}) {
 
   restore();
   if (timers.some((timer) => !timer.rang) || ringing().length) startTicking();
+  renderTimers();
+  setInterval(() => { if (!document.hidden) sync(); }, SYNC_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
   return { open };
 }

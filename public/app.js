@@ -58,7 +58,7 @@ const { sendChat, bindRecoveryUser, getPendingWrite, statusLabel: chatStatusLabe
   modelStatusLabel, clientOperationId, useSlash, slashCommands,
 });
 
-const cookMode = createCookMode({ toast: (message) => toast(message) });
+const cookMode = createCookMode({ getUserId: () => data?.userId });
 const { openPlanDay } = createPlanDialog({ cookMode, getData: () => data, esc, list, toast, getPendingWrite, refreshData, renderPage, navigate, stockUse: { fetchStockUse, readStockUse, stockUseForm } });
 const shoppingController = createShoppingController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const tonightController = createTonightController({cookMode, root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});

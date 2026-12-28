@@ -28,6 +28,9 @@ import { getTasteSummary } from "../services/dishFeedback.js";
 import { handleFeedbackRoutes } from "./routes/feedback.js";
 import { handleCookedRoutes } from "./routes/cooked.js";
 import { guardPhoneRequest, handlePhoneRoutes } from "./routes/phone.js";
+import { AlarmSound } from "./alarmSound.js";
+import { KitchenTimers } from "./kitchenTimers.js";
+import { handleTimerRoutes } from "./routes/timers.js";
 import { handleTonightRoutes } from "./routes/tonight.js";
 import { addDays, mondayOf } from "../utils/date.js";
 import { handleWeeklyPlanRoutes } from "./routes/weeklyPlan.js";
@@ -40,6 +43,7 @@ export interface CreateWebServerOptions {
   publicDir?: string;
   /** 局域网地址；给出时另建一个需要配对的手机入口，和本机入口同一个端口。 */
   phoneHost?: string;
+  alarm?: AlarmSound;
 }
 
 export interface WebServers {
@@ -57,6 +61,13 @@ export function createWebServers(options: CreateWebServerOptions): WebServers {
   const phone = phoneHost ? new PhoneAccess(userId, `http://${phoneHost}:${port}`) : undefined;
   const urlHost = host.includes(":") ? `[${host}]` : host;
   const publicDir = options.publicDir ?? join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "public");
+
+  const alarm = options.alarm ?? new AlarmSound();
+  const timers = new KitchenTimers((label, first) => {
+    // \x07 让终端也响一声，系统放不出声音时还有个提示
+    if (first) console.log(`\x07⏰ 时间到：${label}`);
+    void alarm.play();
+  });
 
   let latestModelCheck: ModelCheckResult | null = null;
   const streamChatOperation = createChatOperationHandler(userId);
@@ -110,6 +121,8 @@ export function createWebServers(options: CreateWebServerOptions): WebServers {
     urlHost,
     publicDir,
     ...(phone ? { phone } : {}),
+    timers,
+    alarm,
     getDashboardData,
     getLatestModelCheck: () => latestModelCheck,
     setLatestModelCheck: (result) => {
@@ -122,6 +135,7 @@ export function createWebServers(options: CreateWebServerOptions): WebServers {
   const routes: RouteHandler[] = [
     handleDashboardRoutes,
     handlePhoneRoutes,
+    handleTimerRoutes,
     handleTonightRoutes,
     handleCookedRoutes,
     handleFeedbackRoutes,
@@ -185,5 +199,7 @@ export function createWebServers(options: CreateWebServerOptions): WebServers {
     const entry: Server = createServer((request, response) => void handleRequest(entry, viaPhone, request, response));
     return entry;
   };
-  return { server: listen(false), ...(phone ? { phoneServer: listen(true), phone } : {}) };
+  const server = listen(false);
+  server.once("close", () => timers.stop());
+  return { server, ...(phone ? { phoneServer: listen(true), phone } : {}) };
 }

@@ -1,5 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { PhoneAccess } from "./phoneAccess.js";
+import type { AlarmSound } from "./alarmSound.js";
+import type { KitchenTimers } from "./kitchenTimers.js";
 import type { ModelCheckResult } from "../agent/configDoctor.js";
 
 export interface WebContext {
@@ -9,6 +11,8 @@ export interface WebContext {
   publicDir: string;
   /** 开启手机访问时才有。 */
   phone?: PhoneAccess;
+  timers: KitchenTimers;
+  alarm: AlarmSound;
   getDashboardData: () => Record<string, unknown>;
   getLatestModelCheck: () => ModelCheckResult | null;
   setLatestModelCheck: (result: ModelCheckResult | null) => void;
