@@ -37,6 +37,7 @@ import {
   toolResultIndicatesUnconfirmed,
   WRITE_TOOLS,
 } from "./toolOutcomes.js";
+import { describeToolCall, describeToolResult } from "./toolSteps.js";
 import type { TraceStatus } from "../store/repositories/traceRepository.js";
 import { PROVIDER_CONFIGS } from "./modelProviders.js";
 import { setActiveUserMessage, detectUnsavedMealClaim, MEAL_CLAIM_UNSAVED_NOTICE, currentDateTimeContext } from "../utils/userTurnContext.js";
@@ -232,8 +233,8 @@ export interface DietAgentSendOptions {
   entry?: TraceEntry;
   /** 每次收到模型文本增量时回调当前完整文本，用于 TUI 流式刷新。 */
   onTextDelta?: (text: string) => void;
-  /** 工具操作生命周期只返回状态码，不含参数值或敏感结果。 */
-  onToolStatus?: (status: { toolName: string; phase: "pending" | "success" | "error"; outcome?: string }) => void;
+  /** outcome 只是状态码，可以写日志；detail 含用户数据，只能给用户自己的界面看。 */
+  onToolStatus?: (status: { toolName: string; callId?: string; phase: "pending" | "success" | "error"; outcome?: string; detail?: string }) => void;
   /** 原始会话事件转发（trace recorder 使用），事件对象不含用户消息内容本身。 */
   onSessionEvent?: (event: AgentSessionEvent) => void;
 }
@@ -568,7 +569,7 @@ export async function runAgentSessionTurn(
       guard.onToolStart();
       if (WRITE_TOOLS.has(event.toolName)) possibleWriteTools.add(event.toolName);
       logger.log(`[TOOL start] user=${userTag(userId)} model=${candidate.label} tool=${event.toolName} args=omitted`);
-      options?.onToolStatus?.({ toolName: event.toolName, phase: "pending" });
+      options?.onToolStatus?.({ toolName: event.toolName, callId: event.toolCallId, phase: "pending", detail: describeToolCall(event.toolName, event.args) });
     }
 
     if (event.type === "tool_execution_end") {
@@ -583,7 +584,10 @@ export async function runAgentSessionTurn(
       }
       const outcome = safeToolOutcome(event.result, event.isError);
       logger.log(`[TOOL end] user=${userTag(userId)} model=${candidate.label} tool=${event.toolName} outcome=${outcome}`);
-      options?.onToolStatus?.({ toolName: event.toolName, phase: event.isError ? "error" : "success", outcome });
+      options?.onToolStatus?.({
+        toolName: event.toolName, callId: event.toolCallId, phase: event.isError ? "error" : "success", outcome,
+        detail: describeToolResult(event.toolName, event.result, event.isError),
+      });
       guard.onToolEnd();
     }
 

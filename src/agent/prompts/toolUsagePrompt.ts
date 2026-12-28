@@ -56,7 +56,7 @@ export const toolUsagePrompt = `
 - 用户问“这些食材能做什么 / 有哪些候选菜”：调用 search_recipes。
 - 用户说“帮我安排晚饭 / 今天很累怎么做饭 / 用烤箱做点什么”：调用 generate_cooking_plan。
 - 用户说“今晚吃什么 / 手边有鸡蛋和番茄，做什么好 / 七点半开饭来得及吗 / 换一批”：调用 recommend_tonight。开饭时间转成 HH:MM 传 eatAt；说累传 tired；说不想买菜传 canShop=false；换一批时把推荐过的菜谱 ID 传给 excludeRecipeIds。
-- recommend_tonight 只给时间点，对话里没有闹钟；不得声称会到点提醒。用户想要提醒时，说明网页「今晚」页的“定这道，到点提醒我”可以做到。
+- recommend_tonight 只给时间点，对话里没有闹钟；不得声称会到点提醒。用户想要提醒时，说明网页「今晚选菜」页的“定这道，到点提醒我”可以做到。
 - 用户说“番茄炒蛋做完了 / 今晚做了计划里那道”：调用 finish_dish，不要再另外调用 log_meal 或 mark_ingredient_used，否则会重复记录。只说吃了什么、没说自己做的，仍用 log_meal。
 - 首次调用 finish_dish 时，只有用户亲口说过的用量才能放进 usage。工具返回估计用量时表示还没有保存：把估计列给用户，等用户回复确认或更正后再调用，不得在同一轮里自己确认。程序会核对用户原话，自己编的数字不会写入。
 - 用户说“刚才做完那条记错了 / 其实没做”：调用 undo_finish_dish。

@@ -13,7 +13,7 @@ class Element {
   focus = vi.fn();
 }
 
-function setup() {
+function setup(options: Record<string, unknown> = {}) {
   const nodes = new Map<string, Element>();
   const selector = (key: string) => {
     if (key === ".welcome-message") return null;
@@ -23,19 +23,21 @@ function setup() {
   const values = new Map<string, string>();
   const storage = { getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => values.set(key, value), removeItem: (key: string) => values.delete(key) };
+  const session = new Map<string, string>();
+  const sessionStorage = { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => session.set(key, value) };
   const fetch = vi.fn(async (_url: string, _options: RequestInit) => new Response('data: {"type":"tool","toolName":"log_meal","phase":"pending"}\n\n'
     + 'data: {"type":"done","reply":"已完成"}\n\n'));
   const sources = ["recoveryStore", "chatController"].map((name) => readFileSync(new URL(`../../public/${name}.js`, import.meta.url), "utf8")
     .replace(/^import .*;\r?\n/gm, "").replace("export function", "function")).join("\n");
   const createChatController = runInNewContext(sources + "\ncreateChatController;", {
-    document: { createElement: () => new Element() }, localStorage: storage, fetch, TextDecoder,
+    document: { createElement: () => new Element() }, localStorage: storage, sessionStorage, fetch, TextDecoder,
     setTimeout: vi.fn(), console,
   });
   const state = { userId: "a" };
   const controller = createChatController({ $: selector, esc: (value: string) => value, getData: () => state,
     getCurrentPage: () => "overview", toast: vi.fn(), renderPage: vi.fn(), refreshData: vi.fn(),
-    modelStatusLabel: () => "已就绪", clientOperationId: () => "browser-chat-operation", useSlash: vi.fn(), slashCommands: [] });
-  return { controller, fetch, nodes, values, state };
+    modelStatusLabel: () => "已就绪", clientOperationId: () => "browser-chat-operation", useSlash: vi.fn(), slashCommands: [], ...options });
+  return { controller, fetch, nodes, values, state, session };
 }
 
 describe("浏览器聊天恢复生命周期", () => {
@@ -90,6 +92,7 @@ describe("浏览器聊天恢复生命周期", () => {
       "dishReview",
       "weekPlanView",
       "planReviewView",
+      "homeView",
       "tonightView",
       "cookMode",
       "phoneView",
@@ -106,12 +109,45 @@ describe("浏览器聊天恢复生命周期", () => {
       console, setTimeout: vi.fn(), clearTimeout: vi.fn(), setInterval: vi.fn(), clearInterval: vi.fn(), TextDecoder,
     });
     await app.refreshData();
-    for (const page of ["overview", "profile", "kitchen", "inventory", "diary", "plan", "recipes", "agent", "phone"]) {
+    for (const page of ["home", "overview", "profile", "kitchen", "inventory", "diary", "plan", "recipes", "agent", "phone"]) {
       expect(() => app.navigate(page)).not.toThrow();
       expect(node("#page-content").innerHTML).not.toContain("读不到数据");
       expect(node("#page-title").textContent).toBeTruthy();
     }
   });
+  it("回复里按顺序留下做过的步骤和实际改动，并记进这个标签页", async () => {
+    const { controller, fetch, nodes, session } = setup({ onTurnChanges: () => ["今晚：番茄炒蛋 → 青椒肉丝"] });
+    fetch.mockResolvedValueOnce(new Response([
+      { type: "tool", toolName: "get_ingredient_inventory", callId: "1", phase: "pending", detail: "" },
+      { type: "tool", toolName: "get_ingredient_inventory", callId: "1", phase: "success", detail: "8 样" },
+      { type: "tool", toolName: "recommend_tonight", callId: "2", phase: "pending", detail: "要省事" },
+      { type: "tool", toolName: "recommend_tonight", callId: "2", phase: "error" },
+      { type: "tool", toolName: "recommend_tonight", callId: "3", phase: "pending", detail: "不买菜" },
+      { type: "tool", toolName: "recommend_tonight", callId: "3", phase: "success", detail: "青椒肉丝" },
+      { type: "done", reply: "换好了" },
+    ].map((event) => `data: ${JSON.stringify(event)}\n\n`).join("")));
+    controller.bindRecoveryUser("a");
+    await controller.sendChat("今晚换一道省事的");
+    const reply = nodes.get("#chat-messages")!.children.at(-1)!;
+    const text = (node: Element): string => [node.textContent, ...node.children.map(text)].filter(Boolean).join("|");
+    expect(reply.children.map(text)).toEqual([
+      "get_ingredient_inventory：8 样|recommend_tonight（要省事）：没成功|recommend_tonight（不买菜）：青椒肉丝",
+      "换好了",
+      "实际改动|今晚：番茄炒蛋 → 青椒肉丝",
+    ]);
+    expect(JSON.parse(session.get("diet-agent:transcript:a")!).map((entry: { kind: string }) => entry.kind)).toEqual(["user", "assistant"]);
+  });
+
+  it("没有配置模型时不发送，也不丢掉已经写好的话", async () => {
+    const { controller, fetch, nodes, state } = setup();
+    Object.assign(state, { agent: { status: "unconfigured" } });
+    controller.bindRecoveryUser("a");
+    nodes.get("#chat-input")!.value = "你好";
+    await controller.sendChat("你好");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(nodes.get("#chat-input")!.value).toBe("你好");
+  });
+
   it("切换身份后旧请求的迟到响应不会清除新用户状态", async () => {
     const { controller, fetch, nodes, values, state } = setup();
     let finish!: (response: Response) => void;

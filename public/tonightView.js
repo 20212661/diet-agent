@@ -11,7 +11,7 @@ const COMMON_INGREDIENTS = [
 const SHOPPING_OPTIONS = [["30", "30 分钟"], ["45", "45 分钟"], ["60", "1 小时"], ["none", "今晚不买菜"]];
 const PRESET = new Set(COMMON_INGREDIENTS.flatMap(([, names]) => names));
 
-/** 首页"今晚吃什么"：点选主料 → 1 个首选 + 2 个备选，全程不需要模型 API Key。 */
+/** "今晚选菜"页：点选主料 → 1 个首选 + 2 个备选，全程不需要模型 API Key。 */
 export function createTonightController({ cookMode, root, getData, refreshData, getPendingWrite, toast }) {
   let boundUser = null;
   let selected = new Set();
