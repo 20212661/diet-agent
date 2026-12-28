@@ -108,6 +108,14 @@ describe("SQLite 版本化迁移", { timeout: 15_000 }, () => {
     db.close();
   });
 
+  it("迁移后再次打开不报错：CURRENT_SCHEMA_VERSION 与最后一条迁移一致", () => {
+    const db = new Database(":memory:");
+    runMigrations(db, ":memory:");
+    expect(db.pragma("user_version", { simple: true })).toBe(CURRENT_SCHEMA_VERSION);
+    expect(runMigrations(db, ":memory:")).toEqual({ from: CURRENT_SCHEMA_VERSION, to: CURRENT_SCHEMA_VERSION });
+    db.close();
+  });
+
   it("已有文件升级前生成同目录备份", () => {
     const directory = mkdtempSync(join(tmpdir(), "diet-agent-migration-"));
     temporaryDirectories.push(directory);

@@ -118,7 +118,7 @@ button.week-strip-day:hover { background: var(--blue-wash); }
 /* 首次使用 */
 .first-steps { margin-bottom: 34px; padding: 16px 18px; background: var(--wash); }
 .first-steps h2 { font-size: 16px; }
-.first-steps div { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 8px; }
+.first-steps div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-top: 8px; }
 .first-steps .text-button { margin: 0; }
 .first-steps .done { color: var(--muted); }
 
