@@ -23,6 +23,10 @@ export const staticFiles: Record<string, { file: string; type: string }> = {
   "/stockUse.js": { file: "stockUse.js", type: "text/javascript; charset=utf-8" },
   "/dishReview.js": { file: "dishReview.js", type: "text/javascript; charset=utf-8" },
   "/weekPlanView.js": { file: "weekPlanView.js", type: "text/javascript; charset=utf-8" },
+  "/pair.html": { file: "pair.html", type: "text/html; charset=utf-8" },
+  "/pair.js": { file: "pair.js", type: "text/javascript; charset=utf-8" },
+  "/phoneView.js": { file: "phoneView.js", type: "text/javascript; charset=utf-8" },
+  "/cookMode.js": { file: "cookMode.js", type: "text/javascript; charset=utf-8" },
   "/tonightView.js": { file: "tonightView.js", type: "text/javascript; charset=utf-8" },
 };
 
@@ -35,6 +39,8 @@ export async function serveStaticFile(publicDir: string, pathname: string, respo
       "Content-Type": asset.type,
       "Cache-Control": "no-cache",
       "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "X-Frame-Options": "DENY",
       "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:",
     });
     response.end(content);

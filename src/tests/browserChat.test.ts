@@ -60,7 +60,7 @@ describe("浏览器聊天恢复生命周期", () => {
     expect(controller.statusLabel()).toBe("已就绪");
   });
 
-  it("工作台入口可加载拆分模块并渲染八个页面", async () => {
+  it("工作台入口可加载拆分模块并渲染全部页面", async () => {
     const nodes = new Map<string, any>();
     const node = (key: string) => {
       if (!nodes.has(key)) nodes.set(key, { ...new Element(), style: {}, dataset: {}, innerHTML: "",
@@ -90,20 +90,22 @@ describe("浏览器聊天恢复生命周期", () => {
       "dishReview",
       "weekPlanView",
       "tonightView",
+      "cookMode",
+      "phoneView",
       "app",
     ].map((name) =>
       readFileSync(new URL(`../../public/${name}.js`, import.meta.url), "utf8")
         .replace(/^import .*;\r?\n/gm, "").replace(/export (?=(async )?function)/g, "")).join("\n");
     const app = runInNewContext(code + "\n({navigate, refreshData});", {
       document: { querySelector: node, querySelectorAll: () => [], createElement: () => node("dialog"),
-        body: { append: vi.fn() }, addEventListener: vi.fn(), title: "" },
+        body: { append: vi.fn(), classList: { toggle: vi.fn(), contains: () => false } }, addEventListener: vi.fn(), title: "" },
       localStorage: { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() },
       fetch: vi.fn(async (url: string) => new Response(JSON.stringify(url.includes("dashboard") ? dashboard
         : url.includes("dates") ? [] : { meals: [], deletedMeals: [] }))),
-      console, setTimeout: vi.fn(), clearTimeout: vi.fn(), TextDecoder,
+      console, setTimeout: vi.fn(), clearTimeout: vi.fn(), setInterval: vi.fn(), clearInterval: vi.fn(), TextDecoder,
     });
     await app.refreshData();
-    for (const page of ["overview", "profile", "kitchen", "inventory", "diary", "plan", "recipes", "agent"]) {
+    for (const page of ["overview", "profile", "kitchen", "inventory", "diary", "plan", "recipes", "agent", "phone"]) {
       expect(() => app.navigate(page)).not.toThrow();
       expect(node("#page-content").innerHTML).not.toContain("暂时无法读取工作区");
       expect(node("#page-title").textContent).toBeTruthy();

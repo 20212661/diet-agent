@@ -77,7 +77,7 @@ function assertStatus(result, expected, label) {
 
 try {
   const initial = await waitForServer();
-  for (const asset of ["/app.js", "/chatController.js", "/recoveryStore.js", "/planDialog.js", "/shoppingView.js", "/cartExperimentView.js", "/tonightView.js", "/dinnerReminder.js", "/stockUse.js", "/dishReview.js", "/weekPlanView.js"]) {
+  for (const asset of ["/app.js", "/chatController.js", "/recoveryStore.js", "/planDialog.js", "/shoppingView.js", "/cartExperimentView.js", "/tonightView.js", "/dinnerReminder.js", "/stockUse.js", "/dishReview.js", "/weekPlanView.js", "/cookMode.js", "/phoneView.js", "/pair.js"]) {
     const response = await fetch(`${base}${asset}`);
     if (!response.ok || !response.headers.get("content-type")?.includes("javascript")) {
       throw new Error(`Frontend module not served correctly: ${asset}`);

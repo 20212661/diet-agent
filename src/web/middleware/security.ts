@@ -15,7 +15,7 @@ export function isLoopbackHost(value: string): boolean {
   return LOOPBACK_HOSTS.has(normalized) && (normalized === "localhost" || isIP(normalized) > 0);
 }
 
-export function hasAllowedOrigin(request: IncomingMessage, port: number): boolean {
+export function hasAllowedOrigin(request: IncomingMessage, port: number, hosts: ReadonlySet<string> = LOOPBACK_HOSTS): boolean {
   const origin = request.headers.origin;
   if (origin === undefined) return true;
   if (origin === "null") return false;
@@ -23,18 +23,18 @@ export function hasAllowedOrigin(request: IncomingMessage, port: number): boolea
   try {
     const parsed = new URL(origin);
     if (parsed.protocol !== "http:" || Number(parsed.port || 80) !== port || parsed.username || parsed.password) return false;
-    return LOOPBACK_HOSTS.has(normalizeHostName(parsed.hostname));
+    return hosts.has(normalizeHostName(parsed.hostname));
   } catch {
     return false;
   }
 }
 
-export function hasAllowedHostHeader(request: IncomingMessage, port: number): boolean {
+export function hasAllowedHostHeader(request: IncomingMessage, port: number, hosts: ReadonlySet<string> = LOOPBACK_HOSTS): boolean {
   const hostHeader = request.headers.host;
   if (!hostHeader) return false;
   try {
     const parsed = new URL(`http://${hostHeader}`);
-    return LOOPBACK_HOSTS.has(normalizeHostName(parsed.hostname)) && Number(parsed.port || 80) === port;
+    return hosts.has(normalizeHostName(parsed.hostname)) && Number(parsed.port || 80) === port;
   } catch {
     return false;
   }
@@ -50,14 +50,15 @@ export function verifySecurity(
   response: ServerResponse,
   port: number,
   url: URL,
+  hosts: ReadonlySet<string> = LOOPBACK_HOSTS,
 ): boolean {
-  if (!hasAllowedHostHeader(request, port)) {
-    sendJson(response, 421, { error: "该服务只接受发往本机回环地址的请求。" });
+  if (!hasAllowedHostHeader(request, port, hosts)) {
+    sendJson(response, 421, { error: "请求的地址不是本服务的地址。" });
     return false;
   }
 
   if (isApiWriteRoute(request.method ?? "", url.pathname)) {
-    if (!hasAllowedOrigin(request, port)) {
+    if (!hasAllowedOrigin(request, port, hosts)) {
       sendJson(response, 403, { error: "跨站请求已拒绝。" });
       return false;
     }

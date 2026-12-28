@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, readdirSync, statSync, unlinkSync } from "nod
 import { dirname, extname, basename, join } from "node:path";
 import { deriveRecipeIngredientMetadata, splitJoinedIngredients } from "../../recipes/ingredientTaxonomy.js";
 
-export const CURRENT_SCHEMA_VERSION = 29;
+export const CURRENT_SCHEMA_VERSION = 30;
 
 interface Migration {
   version: number;
@@ -575,6 +575,22 @@ const migrations: readonly Migration[] = [
           undone_at TEXT
         );
         CREATE INDEX IF NOT EXISTS idx_stock_uses_user_date ON stock_uses (user_id, date);
+      `);
+    },
+  },
+  {
+    version: 30,
+    description: "手机访问：phone_devices 记录已配对的手机，只存凭证哈希",
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS phone_devices (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          secret_hash TEXT NOT NULL,
+          label TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          last_seen_at TEXT NOT NULL
+        );
       `);
     },
   },

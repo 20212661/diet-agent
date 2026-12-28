@@ -1,4 +1,4 @@
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveModelCandidates, resolveModelRequests } from "../agent/modelAdapter.js";
@@ -11,7 +11,8 @@ import { createChatOperationHandler } from "./chatStream.js";
 import type { RouteContext, RouteHandler, WebContext } from "./context.js";
 import { sendJson } from "./helpers/http.js";
 import { serveStaticFile } from "./helpers/staticFiles.js";
-import { verifyRequestUser, verifySecurity } from "./middleware/security.js";
+import { LOOPBACK_HOSTS, verifyRequestUser, verifySecurity } from "./middleware/security.js";
+import { PhoneAccess } from "./phoneAccess.js";
 import { handleChatRoutes } from "./routes/chat.js";
 import { handleDashboardRoutes } from "./routes/dashboard.js";
 import { handleInventoryRoutes } from "./routes/inventory.js";
@@ -26,6 +27,7 @@ import { handleRecipeImportRoutes } from "./routes/recipes.js";
 import { getTasteSummary } from "../services/dishFeedback.js";
 import { handleFeedbackRoutes } from "./routes/feedback.js";
 import { handleCookedRoutes } from "./routes/cooked.js";
+import { guardPhoneRequest, handlePhoneRoutes } from "./routes/phone.js";
 import { handleTonightRoutes } from "./routes/tonight.js";
 import { addDays, mondayOf } from "../utils/date.js";
 import { handleWeeklyPlanRoutes } from "./routes/weeklyPlan.js";
@@ -36,10 +38,23 @@ export interface CreateWebServerOptions {
   port: number;
   host: string;
   publicDir?: string;
+  /** 局域网地址；给出时另建一个需要配对的手机入口，和本机入口同一个端口。 */
+  phoneHost?: string;
+}
+
+export interface WebServers {
+  server: Server;
+  phoneServer?: Server;
+  phone?: PhoneAccess;
 }
 
 export function createWebServer(options: CreateWebServerOptions): Server {
-  const { userId, port, host } = options;
+  return createWebServers(options).server;
+}
+
+export function createWebServers(options: CreateWebServerOptions): WebServers {
+  const { userId, port, host, phoneHost } = options;
+  const phone = phoneHost ? new PhoneAccess(userId, `http://${phoneHost}:${port}`) : undefined;
   const urlHost = host.includes(":") ? `[${host}]` : host;
   const publicDir = options.publicDir ?? join(fileURLToPath(new URL(".", import.meta.url)), "..", "..", "public");
 
@@ -94,6 +109,7 @@ export function createWebServer(options: CreateWebServerOptions): Server {
     port,
     urlHost,
     publicDir,
+    ...(phone ? { phone } : {}),
     getDashboardData,
     getLatestModelCheck: () => latestModelCheck,
     setLatestModelCheck: (result) => {
@@ -105,6 +121,7 @@ export function createWebServer(options: CreateWebServerOptions): Server {
 
   const routes: RouteHandler[] = [
     handleDashboardRoutes,
+    handlePhoneRoutes,
     handleTonightRoutes,
     handleCookedRoutes,
     handleFeedbackRoutes,
@@ -119,13 +136,14 @@ export function createWebServer(options: CreateWebServerOptions): Server {
     handleChatRoutes,
   ];
 
-  const server = createServer(async (request, response) => {
+  /** viaPhone 由请求进来的监听入口决定，不看请求自称的来源。 */
+  async function handleRequest(entry: Server, viaPhone: boolean, request: IncomingMessage, response: ServerResponse): Promise<void> {
     try {
-      const address = server.address();
+      const address = entry.address();
       const boundPort = address && typeof address === "object" ? address.port : port;
       const url = new URL(request.url ?? "/", `http://${urlHost}:${boundPort}`);
 
-      if (!verifySecurity(request, response, boundPort, url)) {
+      if (!verifySecurity(request, response, boundPort, url, viaPhone ? new Set([phoneHost!]) : LOOPBACK_HOSTS)) {
         return;
       }
       // Validate every segment before any route decodes parameters, including unknown routes.
@@ -135,6 +153,7 @@ export function createWebServer(options: CreateWebServerOptions): Server {
         sendJson(response, 400, { error: "路径编码无效。" });
         return;
       }
+      if (viaPhone && await guardPhoneRequest({ ...webContext, phone: phone!, request, response, url })) return;
       if (url.pathname.startsWith("/api/") && ["POST", "PATCH", "DELETE"].includes(request.method ?? "")
         && !verifyRequestUser(request, response, userId)) return;
 
@@ -160,6 +179,11 @@ export function createWebServer(options: CreateWebServerOptions): Server {
       if (response.headersSent) response.end();
       else sendJson(response, 500, { error: "请求处理失败，请核对记录后重试。" });
     }
-  });
-  return server;
+  }
+
+  const listen = (viaPhone: boolean): Server => {
+    const entry: Server = createServer((request, response) => void handleRequest(entry, viaPhone, request, response));
+    return entry;
+  };
+  return { server: listen(false), ...(phone ? { phoneServer: listen(true), phone } : {}) };
 }

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#f7f8f4" />
     <title>晚饭工作流 · 饮食工作台</title>
     <link rel="stylesheet" href="/styles.css" />
@@ -32,7 +32,7 @@
       <main class="main-area">
         <header class="topbar">
           <div class="breadcrumb"><span>工作区</span><span class="crumb-sep">/</span><strong id="page-title">今日总览</strong></div>
-          <div class="topbar-actions"><span class="date-chip" id="today-date">—</span><button class="icon-button" id="refresh-button" title="刷新数据">↻</button><button class="shortcut-button" id="command-button"><span>快捷操作</span><kbd>Ctrl K</kbd></button></div>
+          <div class="topbar-actions"><span class="date-chip" id="today-date">—</span><button class="icon-button" id="refresh-button" title="刷新数据">↻</button><button class="shortcut-button" id="phone-button">手机访问</button><button class="shortcut-button" id="command-button"><span>快捷操作</span><kbd>Ctrl K</kbd></button></div>
         </header>
 
         <div class="workspace">
@@ -56,6 +56,15 @@
         </div>
       </main>
     </div>
+
+    <nav id="phone-tabs" class="phone-tabs" aria-label="手机导航">
+      <button type="button" data-tab="overview"><span>◫</span>今晚</button>
+      <button type="button" data-tab="plan"><span>▦</span>周计划</button>
+      <button type="button" data-tab="inventory"><span>▤</span>库存</button>
+      <button type="button" data-tab="diary"><span>◷</span>记录</button>
+      <button type="button" data-tab="chat"><span>✳</span>助手</button>
+      <button type="button" data-tab="more"><span>⋯</span>更多</button>
+    </nav>
 
     <div id="command-palette" class="palette-backdrop" hidden>
       <div class="command-palette" role="dialog" aria-modal="true" aria-label="快捷操作">
