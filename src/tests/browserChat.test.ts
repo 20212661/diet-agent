@@ -89,6 +89,7 @@ describe("浏览器聊天恢复生命周期", () => {
       "stockUse",
       "dishReview",
       "weekPlanView",
+      "planReviewView",
       "tonightView",
       "cookMode",
       "phoneView",
@@ -107,7 +108,7 @@ describe("浏览器聊天恢复生命周期", () => {
     await app.refreshData();
     for (const page of ["overview", "profile", "kitchen", "inventory", "diary", "plan", "recipes", "agent", "phone"]) {
       expect(() => app.navigate(page)).not.toThrow();
-      expect(node("#page-content").innerHTML).not.toContain("暂时无法读取工作区");
+      expect(node("#page-content").innerHTML).not.toContain("读不到数据");
       expect(node("#page-title").textContent).toBeTruthy();
     }
   });

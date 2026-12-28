@@ -1,6 +1,6 @@
 import type { RouteContext } from "../context.js";
 import * as store from "../../store/index.js";
-import { findRecipe, getWeeklyPlanAlternatives, replacePlanDayRecipe } from "../../services/weeklyPlanService.js";
+import { findRecipe, getWeeklyPlanAlternatives, replacePlanDayRecipe, swapPlanDays } from "../../services/weeklyPlanService.js";
 import { confirmStockUse, parseStockChoices, undoStockUse, type StockUseResult, type UndoStockUseResult } from "../../services/stockUse.js";
 import { addWeekShopping, generateWeekPlan } from "../../services/weekPlanner.js";
 import { todayDate } from "../../store/shared.js";
@@ -78,6 +78,26 @@ export async function handleWeeklyPlanRoutes(ctx: RouteContext): Promise<boolean
       else sendJson(response, 200, { saved: true, inventory: result.inventory, plan: result.plan });
     } catch (error) {
       sendWriteError(response, error, "加入采购清单失败。");
+    }
+    return true;
+  }
+
+  const swapMatch = /^\/api\/weekly-plan\/([^/]+)\/swap$/.exec(url.pathname);
+  if (request.method === "POST" && swapMatch) {
+    const weekStartDate = decodeURIComponent(swapMatch[1]!);
+    try {
+      const payload = await readJson(request);
+      const { dates, updatedAt } = payload;
+      if (!isValidIsoDate(weekStartDate) || typeof updatedAt !== "string" || !Array.isArray(dates) || dates.length !== 2
+        || dates.some((date) => typeof date !== "string" || !isValidIsoDate(date))) throw new Error("要对调的日期无效。");
+      const result = await ctx.executeWebWriteOnce(url.pathname, payload, () =>
+        swapPlanDays(ctx.userId, weekStartDate, dates as [string, string], updatedAt));
+      if (result.status === "conflict") sendJson(response, 409, { error: "计划已更新，请刷新后重试。", plan: result.plan });
+      else if (result.status === "not_found") sendJson(response, 404, { error: "找不到要对调的两天。" });
+      else if (result.status === "settled") sendJson(response, 422, { error: "已经过去、做完或不能做的日子不能对调。" });
+      else sendJson(response, 200, { saved: true, plan: result.plan });
+    } catch (error) {
+      sendWriteError(response, error, "对调失败。");
     }
     return true;
   }

@@ -11,7 +11,7 @@ const COMMON_INGREDIENTS = [
 const SHOPPING_OPTIONS = [["30", "30 分钟"], ["45", "45 分钟"], ["60", "1 小时"], ["none", "今晚不买菜"]];
 const PRESET = new Set(COMMON_INGREDIENTS.flatMap(([, names]) => names));
 
-/** 总览页"今晚吃什么"：点选主料 → 1 个首选 + 2 个备选，全程不需要模型 API Key。 */
+/** 首页"今晚吃什么"：点选主料 → 1 个首选 + 2 个备选，全程不需要模型 API Key。 */
 export function createTonightController({ cookMode, root, getData, refreshData, getPendingWrite, toast }) {
   let boundUser = null;
   let selected = new Set();
@@ -101,7 +101,8 @@ export function createTonightController({ cookMode, root, getData, refreshData, 
 
   function render(data) {
     if (boundUser !== data.userId) reset(data.userId);
-    return `<section class="tonight-panel" aria-label="今晚吃什么"><h2>今晚吃什么</h2><p class="tonight-intro">点一下手边有的主料，直接给你一个答案。</p>${reminder.render()}${review.renderPending()}<div data-tonight-picker>${pickerMarkup(data)}</div><div data-tonight-result aria-live="polite">${resultMarkup()}</div>${review.renderLearned()}</section>`;
+    const planned = list(data.weeklyPlan?.days).find((day) => day.date === data.date && !day.completed && !day.hasDinnerLog && !day.executionBlockedReason);
+    return `<section class="tonight-panel" aria-label="今晚吃什么"><h2>${planned ? "想换一道？" : "今晚吃什么"}</h2><p class="tonight-intro">${planned ? `今晚排的是${esc(planned.mainRecipe?.name ?? "")}。不想吃的话，点几样手边的主料另选。` : "点几样手边的主料，给你定一道。"}</p>${reminder.render()}${review.renderPending()}<div data-tonight-picker>${pickerMarkup(data)}</div><div data-tonight-result aria-live="polite">${resultMarkup()}</div>${review.renderLearned()}</section>`;
   }
 
   const rerenderPicker = () => { const area = root.querySelector("[data-tonight-picker]"); if (area) area.innerHTML = pickerMarkup(getData()); };
@@ -245,5 +246,13 @@ export function createTonightController({ cookMode, root, getData, refreshData, 
     else if (button.matches("[data-tonight-undo]") && cooked) run(undoCooked, button);
   });
 
-  return { render };
+  /** 从别处带着一样主料过来，直接推荐。 */
+  function pick(name) {
+    selected.add(name);
+    rerenderPicker();
+    root.querySelector(".tonight-panel")?.scrollIntoView({ block: "start" });
+    return run(() => recommend(false));
+  }
+
+  return { render, pick };
 }

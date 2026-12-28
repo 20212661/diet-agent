@@ -55,6 +55,7 @@ export {
   removeHouseholdMember,
   upsertHouseholdMember,
 } from "./repositories/householdMemberRepository.js";
+export { dismissReviewTopic, getDismissedReviewTopics } from "./repositories/planReviewRepository.js";
 export { clearUserData } from "./repositories/userDataRepository.js";
 export {
   getTaskState,

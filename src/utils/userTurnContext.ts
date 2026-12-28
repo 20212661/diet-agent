@@ -59,9 +59,9 @@ export function currentDateTimeContext(now = new Date()): string {
   return `〔当前时间：${year}-${month}-${day} ${WEEKDAY_LABELS[now.getDay()]} ${hour}:${minute}（${timezone}）〕`;
 }
 
-/** 还原用户原话：去掉每轮注入在消息前面的当前时间和任务状态块。 */
+/** 还原用户原话：去掉每轮注入在消息前面的当前时间、任务状态和今日检查。 */
 export function stripInjectedContext(text: string): string {
-  return text.replace(/^〔当前时间：[^〕]*〕\n\n/, "").replace(/^【已保存的任务状态】[\s\S]*?\n\n/, "");
+  return text.replace(/^〔当前时间：[^〕]*〕\n\n/, "").replace(/^【已保存的任务状态】[\s\S]*?\n\n/, "").replace(/^【今日检查】[\s\S]*?\n\n/, "");
 }
 
 /**

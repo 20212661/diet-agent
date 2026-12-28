@@ -3,7 +3,7 @@ import { copyFileSync, existsSync, readdirSync, statSync, unlinkSync } from "nod
 import { dirname, extname, basename, join } from "node:path";
 import { deriveRecipeIngredientMetadata, splitJoinedIngredients } from "../../recipes/ingredientTaxonomy.js";
 
-export const CURRENT_SCHEMA_VERSION = 30;
+export const CURRENT_SCHEMA_VERSION = 31;
 
 interface Migration {
   version: number;
@@ -590,6 +590,20 @@ const migrations: readonly Migration[] = [
           label TEXT NOT NULL,
           created_at TEXT NOT NULL,
           last_seen_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    version: 31,
+    description: "主动规划：plan_review_dismissals 记录用户说过不用管的事",
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS plan_review_dismissals (
+          user_id TEXT NOT NULL,
+          topic TEXT NOT NULL,
+          dismissed_at TEXT NOT NULL,
+          PRIMARY KEY (user_id, topic)
         );
       `);
     },

@@ -62,7 +62,7 @@ export function createRecipeImportController({ root, getData, getPendingWrite, t
 
   function renderPastePanel() {
     return `
-      <div class="page-intro"><div class="eyebrow">IMPORT A RECIPE</div><h1>把菜谱变成你的</h1>
+      <div class="page-intro"><h1>导入菜谱</h1>
         <p>粘贴一份菜谱文本（网页复制的做法、家里传下来的方子、随手记的笔记都行）。助手会抽取食材和步骤，核对过敏原，你确认后存成自己的菜谱——只对你可见，搜索和推荐会用到它。</p></div>
       <form class="editor-form" data-recipe-import-form>
         <div class="field field-wide"><label for="ri-text">菜谱原文</label>
@@ -123,7 +123,7 @@ export function createRecipeImportController({ root, getData, getPendingWrite, t
     const draft = state.preview.draft;
     const resolvedCount = state.preview.omissions.length - unresolvedOmissions().length;
     return `
-      <div class="page-intro"><div class="eyebrow">REVIEW &amp; CONFIRM</div><h1>${esc(draft.name)}</h1>
+      <div class="page-intro"><h1>${esc(draft.name)}</h1>
         <p>共抽取 ${draft.ingredients.length} 项必用食材、${draft.steps.length} 个步骤。红色项处理完才能保存； allergenTags 由系统按分类表从食材面派生，不受原文或模型影响。</p></div>
       <form class="editor-form" data-recipe-import-form>
         <div class="form-grid">
@@ -155,7 +155,7 @@ export function createRecipeImportController({ root, getData, getPendingWrite, t
     const rows = state.mine.recipes.map((recipe) => {
       const warningBars = (recipe.resurfacedWarnings ?? []).map((warning) => `
         <div class="import-finding warning">
-          <div class="finding-main"><strong>⚠️ ${esc(warning.message)}</strong>
+          <div class="finding-main"><strong>${esc(warning.message)}</strong>
             <small>推荐时这道菜会先被拦下，直到涉及的成员都确认"与菜无关"。</small></div>
           <div class="finding-actions">${warning.affectedMembers.map((member) => `<button type="button" class="text-button" data-warning-confirm="${esc(recipe.id)}" data-warning-definition="${esc(warning.definitionId)}" data-warning-member="${esc(member.memberId)}" data-warning-name="${esc(member.name)}">已为${esc(member.name)}确认</button>`).join("")}</div>
         </div>`).join("");

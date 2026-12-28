@@ -17,7 +17,7 @@ export function createPhoneController({ root, getData, isActive, toast }) {
   const soundPanel = () => panel("做菜计时的铃声", `<p class="phone-copy">在手机或电脑上开的计时，到点时这台电脑会响，手机可以锁屏。请保持程序运行、电脑不休眠、音量打开。</p><button type="button" class="secondary-button" data-alarm-test>试一下铃声</button>`);
 
   function render() {
-    const intro = pageIntro("PHONE ACCESS", "手机访问", "做饭时用手机看步骤、记库存，和电脑用同一份数据。");
+    const intro = pageIntro("手机访问", "做饭时用手机看步骤、记库存，和电脑用同一份数据。");
     if (message) return `${intro}<p class="support-copy">${esc(message)}</p>`;
     if (!state) return `${intro}<div class="skeleton"></div>`;
     if (!state.enabled) {

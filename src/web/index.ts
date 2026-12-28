@@ -6,6 +6,7 @@ import { maintainAgentTraces } from "../store/repositories/traceRepository.js";
 import { isLoopbackHost, normalizeHostName } from "./middleware/security.js";
 import QRCode from "qrcode";
 import { findLanAddress, isPrivateAddress } from "./phoneAccess.js";
+import { reviewPlan } from "../services/planReview.js";
 import { createWebServer, createWebServers } from "./server.js";
 
 const args = process.argv.slice(2);
@@ -61,6 +62,22 @@ if (phoneServer && phone) {
     });
   });
 }
+
+/** 没人打开网页时也会检查：有新的事就在终端说一声。 */
+const REVIEW_EVERY_MS = 30 * 60_000;
+const printed = new Set<string>();
+function printReview(): void {
+  try {
+    const fresh = reviewPlan(userId).filter((item) => !printed.has(item.id));
+    if (fresh.length === 0) return;
+    for (const item of fresh) printed.add(item.id);
+    console.log(["\n今天要处理的事：", ...fresh.map((item) => `- ${item.finding}。${item.suggestion}`), "可以在网页上直接改。\n"].join("\n"));
+  } catch (error) {
+    console.error("[REVIEW]", error instanceof Error ? error.name : typeof error);
+  }
+}
+server.once("listening", printReview);
+setInterval(printReview, REVIEW_EVERY_MS).unref();
 
 let shuttingDown = false;
 const shutdown = () => {

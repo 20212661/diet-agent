@@ -8,21 +8,23 @@ import { renderDiaryPage, mealEditorForm } from "./diaryView.js";
 import { modelStatusLabel, renderOverviewPage, renderAgentPage } from "./planAgentViews.js";
 import { createRecipeImportController } from "./recipeImportView.js";
 import { createWeekPlanController } from "./weekPlanView.js";
+import { createPlanReviewController } from "./planReviewView.js";
 import { createTonightController } from "./tonightView.js";
 import { createCookMode } from "./cookMode.js";
 import { createPhoneController } from "./phoneView.js";
 import { fetchStockUse, readStockUse, stockUseForm } from "./stockUse.js";
 
+/** 顺序和左侧导航一致，Ctrl 1–8 对应前八个。 */
 const pages = [
-  { id: "overview", title: "今日总览", icon: "◫", description: "今天的饮食节奏、食材和计划都在这里。" },
-  { id: "profile", title: "我的资料", icon: "◉", description: "让饮食助手按你的目标、口味和限制来给建议。" },
-  { id: "kitchen", title: "厨房设置", icon: "♨", description: "设备与做饭习惯会影响菜谱和计划推荐。" },
-  { id: "inventory", title: "食材库存", icon: "▤", description: "查看现有食材和待采购清单。" },
-  { id: "diary", title: "饮食记录", icon: "◷", description: "回顾今天记录的三餐和热量信息。" },
-  { id: "plan", title: "每周计划", icon: "▦", description: "按一周菜单查看每日安排与完成进度。" },
-  { id: "recipes", title: "我的菜谱", icon: "◈", description: "粘贴菜谱文本，导入成只属于你的菜谱。" },
-  { id: "agent", title: "智能体信息", icon: "✳", description: "查看模型、工具和本次对话可用的个人上下文。" },
-  { id: "phone", title: "手机访问", icon: "▯", description: "配对手机，做饭时在手机上看步骤。" },
+  { id: "overview", title: "今晚", description: "今晚吃什么，这周还有什么" },
+  { id: "plan", title: "每周计划", description: "排好一周的晚饭，一次买齐" },
+  { id: "inventory", title: "食材库存", description: "家里有什么，要买什么" },
+  { id: "diary", title: "饮食记录", description: "吃过什么，哪天吃的" },
+  { id: "recipes", title: "我的菜谱", description: "粘贴菜谱文字，存成自己的" },
+  { id: "profile", title: "我的资料", description: "过敏、忌口和家里人" },
+  { id: "kitchen", title: "厨房设置", description: "有什么设备，愿意花多少时间" },
+  { id: "agent", title: "智能体信息", description: "用的模型和能调用的工具" },
+  { id: "phone", title: "手机访问", description: "配对手机，做饭时看步骤" },
 ];
 
 const slashCommands = [
@@ -63,6 +65,7 @@ const { openPlanDay } = createPlanDialog({ cookMode, getData: () => data, esc, l
 const shoppingController = createShoppingController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const tonightController = createTonightController({cookMode, root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const weekPlanController = createWeekPlanController({root: pageContent, getData: () => data, refreshData, getPendingWrite, renderPage, toast});
+const planReviewController = createPlanReviewController({root: pageContent, getData: () => data, refreshData, getPendingWrite, pickTonight: tonightController.pick, openPlanDay, navigate, toast});
 const recipeImportController = createRecipeImportController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 
 const phoneController = createPhoneController({root: pageContent, getData: () => data, isActive: () => currentPage === "phone", toast});
@@ -81,7 +84,7 @@ function showChat(open) {
 }
 
 function markPhoneTab() {
-  const chat = document.body.classList.contains("phone-chat") && matchMedia("(max-width:620px)").matches;
+  const chat = document.body.classList.contains("phone-chat") && matchMedia("(max-width:900px)").matches;
   const tabs = [...document.querySelectorAll("#phone-tabs [data-tab]")];
   $("#page-title").textContent = chat ? "饮食助手" : (pages.find((page) => page.id === currentPage) ?? pages[0]).title;
   const active = chat ? "chat" : tabs.some((tab) => tab.dataset.tab === currentPage) ? currentPage : "more";
@@ -98,11 +101,11 @@ function renderPage() {
   document.querySelectorAll(".nav-item").forEach((button) => button.classList.toggle("active", button.dataset.page === currentPage));
   markPhoneTab();
   if (!data) {
-    pageContent.innerHTML = `<div class="skeleton"></div><div class="skeleton" style="margin-top:14px"></div>`;
+    pageContent.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`;
     return;
   }
   if (currentPage === "overview") {
-    pageContent.innerHTML = renderOverviewPage(data, tonightController.render(data));
+    pageContent.innerHTML = renderOverviewPage(data, tonightController.render(data), planReviewController.render(data));
   } else if (currentPage === "profile") {
     pageContent.innerHTML = renderProfilePage(data.profile, selected.description, data.householdMembers);
     pageContent.querySelector("form[data-save-form='profile']").dataset.updatedAt = data.profile?.updatedAt ?? "";
@@ -125,7 +128,7 @@ function renderPage() {
 }
 
 async function refreshData() {
-  $("#refresh-button").style.transform = "rotate(90deg)";
+  $("#refresh-button").disabled = true;
   try {
     const response = await fetch("/api/dashboard", { cache: "no-store" });
     // 这台手机被移除或配对过期：重新打开就会出现配对页
@@ -139,10 +142,10 @@ async function refreshData() {
     $("#model-label").textContent = data.agent.model;
     renderPage();
   } catch {
-    pageContent.innerHTML = `<div class="page-intro"><div class="eyebrow">LOCAL WORKSPACE</div><h1>暂时无法读取工作区</h1><p>请确认本地服务正在运行，然后刷新页面。</p></div><button class="primary-button" id="retry-button">重新连接</button>`;
+    pageContent.innerHTML = `<div class="page-intro"><h1>读不到数据</h1><p>请确认程序还在运行，再点重新连接。</p></div><button class="primary-button" id="retry-button">重新连接</button>`;
     $("#retry-button")?.addEventListener("click", refreshData);
   } finally {
-    $("#refresh-button").style.transform = "";
+    $("#refresh-button").disabled = false;
   }
 }
 
@@ -250,7 +253,7 @@ function filteredOptions() {
 function renderPaletteOptions() {
   const options = filteredOptions();
   if (selectedPaletteIndex >= options.length) selectedPaletteIndex = Math.max(0, options.length - 1);
-  $("#palette-options").innerHTML = options.length ? options.map((page, index) => `<button class="palette-option${index === selectedPaletteIndex ? " selected" : ""}" data-option-page="${esc(page.id)}"><span>${page.icon}</span><span><strong>${esc(page.title)}</strong><small>${esc(page.description)}</small></span><kbd>Ctrl ${index + 1}</kbd></button>`).join("") : `<div class="support-copy" style="padding:14px">没有找到匹配页面</div>`;
+  $("#palette-options").innerHTML = options.length ? options.map((page, index) => `<button class="palette-option${index === selectedPaletteIndex ? " selected" : ""}" data-option-page="${esc(page.id)}"><span><strong>${esc(page.title)}</strong><small>${esc(page.description)}</small></span></button>`).join("") : `<div class="support-copy">没有找到匹配页面</div>`;
 }
 
 function setSlashMenu() {
@@ -608,7 +611,6 @@ $("#phone-button").addEventListener("click", () => navigate("phone"));
 
 $("#refresh-button").addEventListener("click", refreshData);
 $("#user-button").addEventListener("click", () => navigate("profile"));
-$("#context-button").addEventListener("click", () => navigate("profile"));
 $("#agent-info-button").addEventListener("click", () => navigate("agent"));
 $("#command-button").addEventListener("click", openPalette);
 $("#palette-input").addEventListener("input", () => { selectedPaletteIndex = 0; renderPaletteOptions(); });
@@ -654,6 +656,16 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     navigate(pages[Number(event.key) - 1].id);
   }
+});
+
+/** 页面开着过夜或切走再回来：重新检查一遍，免得还显示昨天的事。正在填写时不打扰。 */
+const STALE_AFTER_MS = 10 * 60_000;
+let refreshedAt = Date.now();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || Date.now() - refreshedAt < STALE_AFTER_MS) return;
+  if (currentPage !== "overview" || pageContent.contains(document.activeElement)) return;
+  refreshedAt = Date.now();
+  refreshData();
 });
 
 refreshData();

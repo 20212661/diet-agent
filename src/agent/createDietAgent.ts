@@ -71,6 +71,8 @@ import { updateIngredientInventoryTool } from "../tools/updateIngredientInventor
 import { updateKitchenProfileTool } from "../tools/updateKitchenProfile.js";
 import { updateUserProfileTool } from "../tools/updateUserProfile.js";
 import { recommendTonightTool } from "../tools/recommendTonight.js";
+import { adjustWeekPlanTool, reviewWeekPlanTool } from "../tools/planReview.js";
+import { takeReviewBrief } from "../services/planReview.js";
 import { finishDishTool, undoFinishDishTool } from "../tools/finishDish.js";
 import { getShoppingTasksTool, createShoppingTaskTool } from "../tools/shopping.js";
 import { listShoppingTasks } from "../shopping/shoppingService.js";
@@ -103,6 +105,8 @@ export const dietAgentTools = [
   recommendTonightTool,
   finishDishTool,
   undoFinishDishTool,
+  reviewWeekPlanTool,
+  adjustWeekPlanTool,
   logCookingFeedbackTool,
 ];
 
@@ -623,7 +627,9 @@ export async function runAgentSessionTurn(
   const taskBlock = buildTaskStateInjection(injectableTask, {
     diningMemberNames: injectableTask?.diningMembers ? diningMemberNames(userId, injectableTask.diningMembers) : undefined,
   });
-  const promptMessage = [currentDateTimeContext(), taskBlock, message].filter(Boolean).join("\n\n");
+  let reviewBrief: string | undefined;
+  try { reviewBrief = takeReviewBrief(userId); } catch { /* 检查失败不影响对话 */ }
+  const promptMessage = [currentDateTimeContext(), taskBlock, reviewBrief, message].filter(Boolean).join("\n\n");
   let promptError: unknown;
   try {
     // prompt() 本身可能挂住不返回；与 donePromise 赛跑，任一先结束都放行本轮。
@@ -688,14 +694,14 @@ function refreshWrittenData(userId: string, toolNames: string[]): Record<string,
   if (tools.has("create_shopping_task")) refreshed.shoppingTasks = listShoppingTasks(userId);
   if (["update_user_profile"].some((name) => tools.has(name))) refreshed.userProfile = store.getUserProfile(userId);
   if (["update_kitchen_profile"].some((name) => tools.has(name))) refreshed.kitchenProfile = store.getKitchenProfile(userId);
-  if (["update_ingredient_inventory", "mark_ingredient_used", "generate_cooking_plan", "finish_dish", "undo_finish_dish"].some((name) => tools.has(name))) {
+  if (["update_ingredient_inventory", "mark_ingredient_used", "generate_cooking_plan", "finish_dish", "undo_finish_dish", "adjust_week_plan"].some((name) => tools.has(name))) {
     refreshed.inventory = store.getIngredientInventory(userId);
   }
   if (["log_meal", "edit_meal_log", "undo_meal_log", "finish_dish", "undo_finish_dish"].some((name) => tools.has(name))) {
     refreshed.mealLogs = store.getAllMealLogs(userId);
   }
   if (tools.has("generate_meal_plan")) refreshed.mealPlan = store.getMealPlan(userId);
-  if (["generate_weekly_plan", "finish_dish", "undo_finish_dish"].some((name) => tools.has(name))) refreshed.weeklyPlan = store.getWeeklyPlan(userId);
+  if (["generate_weekly_plan", "adjust_week_plan", "finish_dish", "undo_finish_dish"].some((name) => tools.has(name))) refreshed.weeklyPlan = store.getWeeklyPlan(userId);
   if (tools.has("log_cooking_feedback")) refreshed.cookingFeedback = store.getCookingFeedback(userId);
   return refreshed;
 }

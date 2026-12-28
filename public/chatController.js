@@ -219,7 +219,7 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
     const node = $("#tool-activity");
     if (clear && !activeTools.size) { node.hidden = true; return; }
     node.hidden = activeTools.size === 0;
-    node.innerHTML = [...activeTools.entries()].map(([name, phase]) => `<span>${phase === "pending" ? "◌" : phase === "error" ? "!" : "✓"} ${esc(getData()?.agent?.tools?.find((tool) => tool.name === name)?.label ?? name)}</span>`).join("");
+    node.innerHTML = [...activeTools.entries()].map(([name, phase]) => `<span>${phase === "pending" ? "正在" : phase === "error" ? "没成功：" : "已完成："} ${esc(getData()?.agent?.tools?.find((tool) => tool.name === name)?.label ?? name)}</span>`).join("");
   }
 
   function statusLabel() {
