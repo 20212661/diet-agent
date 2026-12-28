@@ -1,13 +1,16 @@
 import { createRecoveryStore } from "./recoveryStore.js";
 
-export function createChatController({ $, esc, getData, getCurrentPage, toast, renderPage, refreshData, modelStatusLabel, clientOperationId, useSlash, slashCommands }) {
+export function createChatController({ $, esc, getData, getCurrentPage, toast, renderPage, refreshData, modelStatusLabel, clientOperationId, useSlash, slashCommands, onTurnStart = () => {}, onTurnChanges = () => [] }) {
   let recoveryStore = null;
   let pendingChatStorageKey = null;
   let pendingChatRequest = null;
   let activeChatAssistant = null;
-  const activeTools = new Map();
+  /** 这一轮智能体做过的步骤，按发生顺序。 */
+  const steps = new Map();
+  let transcript = [];
   const chatMessages = $("#chat-messages");
   const chatInput = $("#chat-input");
+  const chatScroll = $("#chat-scroll");
   function getPendingWrite(endpoint, payload) {
     if (!recoveryStore || recoveryStore.userId !== getData()?.userId) throw new Error("当前用户尚未就绪，请刷新后重试。");
     return recoveryStore.getPendingWrite(endpoint, payload);
@@ -19,18 +22,56 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
     pendingChatStorageKey = recoveryStore.chatKey;
     pendingChatRequest = recoveryStore.loadChat();
     activeChatAssistant = null;
-    if (switching) { chatMessages.replaceChildren(); chatInput.value = ""; activeTools.clear(); }
+    if (switching) { chatMessages.replaceChildren(); chatInput.value = ""; steps.clear(); }
+    restoreTranscript();
     chatInput.disabled = false;
     $(".send-button").disabled = false;
     restorePendingChat();
   }
+  const scrollToEnd = () => { chatScroll.scrollTop = chatScroll.scrollHeight; };
   function addMessage(kind, text = "") {
     const node = document.createElement("div");
     node.className = `message ${kind}`;
     node.textContent = text;
     chatMessages.append(node);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    scrollToEnd();
     return node;
+  }
+  function linesNode(className, title, lines) {
+    const node = document.createElement("div");
+    node.className = className;
+    if (title) { const head = document.createElement("strong"); head.textContent = title; node.append(head); }
+    for (const line of lines) { const row = document.createElement("span"); row.textContent = line; node.append(row); }
+    return node;
+  }
+  /** 一条助手回复：做过的步骤、正文、实际改动。 */
+  function paintReply(assistant, text, stepLines, changes = []) {
+    assistant.replaceChildren();
+    if (stepLines.length) assistant.append(linesNode("message-steps", "", stepLines));
+    if (text) { const body = document.createElement("div"); body.textContent = text; assistant.append(body); }
+    if (changes.length) assistant.append(linesNode("message-changes", "实际改动", changes));
+    scrollToEnd();
+  }
+  function stepLines() {
+    return [...steps.values()].map(({ name, phase, asked, found }) => {
+      const label = getData()?.agent?.tools?.find((tool) => tool.name === name)?.label ?? name;
+      return `${label}${asked ? `（${asked}）` : ""}${phase === "pending" ? "…" : found ? `：${found}` : ""}`;
+    });
+  }
+  /** 只留在这个标签页里：刷新不丢，关掉就没了。 */
+  const transcriptKey = () => `diet-agent:transcript:${encodeURIComponent(recoveryStore.userId)}`;
+  function remember(entry) {
+    transcript = [...transcript, entry].slice(-40);
+    try { sessionStorage.setItem(transcriptKey(), JSON.stringify(transcript)); } catch {}
+  }
+  function restoreTranscript() {
+    try { transcript = JSON.parse(sessionStorage.getItem(transcriptKey()) ?? "[]"); } catch { transcript = []; }
+    if (!Array.isArray(transcript)) transcript = [];
+    if (transcript.length) $(".welcome-message")?.remove();
+    for (const entry of transcript) {
+      if (entry.kind === "user") addMessage("user", entry.text);
+      else paintReply(addMessage("assistant"), entry.text, entry.steps ?? [], entry.changes ?? []);
+    }
   }
   async function sendChat(message) {
     return runChatRequest(message);
@@ -44,7 +85,10 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
       const command = slashCommands.find((item) => item.command === clean);
       if (command) { useSlash(clean); return; }
     }
+    if (!existingRequest && getData().agent?.status === "unconfigured") { toast("还没连上大模型，先到“智能体信息”看怎么配置。"); return; }
     $(".welcome-message")?.remove();
+    const before = getData();
+    onTurnStart();
     const pending = existingRequest ?? { userId: getData().userId, operationId: clientOperationId(), message: clean, status: "sending" };
     pending.status = "sending";
     pendingChatRequest = pending;
@@ -62,20 +106,29 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
     chatInput.value = clean;
     chatInput.disabled = true;
     $("#agent-status").textContent = "正在发送";
-    activeTools.clear();
-    renderToolActivity();
+    steps.clear();
+    let replyText = "";
     let terminalStatus = "";
     const showTerminal = async (event) => {
       if (pending.userId !== getData()?.userId) return;
       terminalStatus = event.status ?? event.type;
-      assistant.replaceChildren();
-      assistant.textContent = event.reply ?? "";
+      replyText = event.reply ?? "";
+      paintReply(assistant, replyText, stepLines());
       if (event.type === "done") {
         pendingChatRequest = null;
         localStorage.removeItem(pendingChatStorageKey);
         activeChatAssistant = null;
         if (chatInput.value === clean) chatInput.value = "";
         chatInput.disabled = false;
+        const entry = { kind: "assistant", text: replyText, steps: stepLines(), changes: [] };
+        if (steps.size) {
+          await refreshData();
+          if (pending.userId !== getData()?.userId) return;
+          entry.changes = onTurnChanges(before);
+          paintReply(assistant, replyText, entry.steps, entry.changes);
+        }
+        remember({ kind: "user", text: clean });
+        remember(entry);
         return;
       }
       pending.status = event.type;
@@ -104,14 +157,17 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
       let buffer = "";
       const handleEvent = async (event) => {
         if (pending.userId !== getData()?.userId) return;
-        if (event.type === "text") { assistant.textContent = event.text; chatMessages.scrollTop = chatMessages.scrollHeight; }
+        if (event.type === "text") { replyText = event.text; paintReply(assistant, replyText, stepLines()); }
         if (event.type === "tool") {
-          activeTools.set(event.toolName, event.phase);
+          const id = event.callId ?? event.toolName;
+          const step = steps.get(id) ?? { name: event.toolName, asked: "" };
+          if (event.phase === "pending") steps.set(id, { ...step, phase: "pending", asked: event.detail ?? "" });
+          else steps.set(id, { ...step, phase: event.phase, found: event.detail ?? (event.phase === "error" ? "没成功" : "") });
           if (["generate_cooking_plan", "recommend_tonight"].includes(event.toolName) && event.phase === "success" && /(?:^|,)status=matched(?:,|$)/.test(event.outcome ?? "")) {
             try { localStorage.setItem(`diet-agent:onboarding:first-dinner:${getData()?.userId}`, "true"); } catch {}
             if (getCurrentPage() === "overview") renderPage();
           }
-          renderToolActivity();
+          paintReply(assistant, replyText, stepLines());
         }
         if (["done", "failed_before_write", "result_uncertain"].includes(event.type)) await showTerminal(event);
       };
@@ -132,7 +188,6 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
         if (line) { try { await handleEvent(JSON.parse(line.slice(6))); } catch {} }
       }
       if (!terminalStatus) throw new Error("连接中断，尚未收到请求终态。");
-      if (activeTools.size) setTimeout(() => { refreshData(); renderToolActivity(); }, 250);
     } catch (error) {
       if (terminalStatus) return;
       const confirmedNotStarted = error?.confirmedNotStarted === true;
@@ -152,7 +207,6 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
       if (unresolved) $("#agent-status").textContent = pending.status === "failed_before_write" ? "发送失败，可安全重试" : "结果待核对";
       else $("#agent-status").textContent = modelStatusLabel(getData()?.agent);
       if (!unresolved) chatInput.disabled = false;
-      renderToolActivity(true);
     }
   }
 
@@ -215,13 +269,6 @@ export function createChatController({ $, esc, getData, getCurrentPage, toast, r
     $("#agent-status").textContent = status === "failed_before_write" ? "发送失败，可安全重试" : "结果待核对";
     savePendingChatRequest(pendingChatRequest);
   }
-  function renderToolActivity(clear = false) {
-    const node = $("#tool-activity");
-    if (clear && !activeTools.size) { node.hidden = true; return; }
-    node.hidden = activeTools.size === 0;
-    node.innerHTML = [...activeTools.entries()].map(([name, phase]) => `<span>${phase === "pending" ? "正在" : phase === "error" ? "没成功：" : "已完成："} ${esc(getData()?.agent?.tools?.find((tool) => tool.name === name)?.label ?? name)}</span>`).join("");
-  }
-
   function statusLabel() {
     return pendingChatRequest ? (pendingChatRequest.status === "failed_before_write" ? "发送失败，可安全重试" : "结果待核对") : modelStatusLabel(getData()?.agent);
   }

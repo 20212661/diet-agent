@@ -9,14 +9,16 @@ import { modelStatusLabel, renderOverviewPage, renderAgentPage } from "./planAge
 import { createRecipeImportController } from "./recipeImportView.js";
 import { createWeekPlanController } from "./weekPlanView.js";
 import { createPlanReviewController } from "./planReviewView.js";
+import { describeChanges, renderBrief, renderContextPanel } from "./homeView.js";
 import { createTonightController } from "./tonightView.js";
 import { createCookMode } from "./cookMode.js";
 import { createPhoneController } from "./phoneView.js";
 import { fetchStockUse, readStockUse, stockUseForm } from "./stockUse.js";
 
-/** 顺序和左侧导航一致，Ctrl 1–8 对应前八个。 */
+/** 顺序和左侧导航一致，Ctrl 1–9 对应前九个。 */
 const pages = [
-  { id: "overview", title: "今晚", description: "今晚吃什么，这周还有什么" },
+  { id: "home", title: "对话", description: "跟助手商量今晚和这周的晚饭" },
+  { id: "overview", title: "今晚选菜", description: "点几样食材，直接给三道菜" },
   { id: "plan", title: "每周计划", description: "排好一周的晚饭，一次买齐" },
   { id: "inventory", title: "食材库存", description: "家里有什么，要买什么" },
   { id: "diary", title: "饮食记录", description: "吃过什么，哪天吃的" },
@@ -39,7 +41,9 @@ const slashCommands = [
 ];
 
 let data = null;
-let currentPage = "overview";
+let currentPage = "home";
+/** 助手刚改动的条目，标在右侧资料里，下次发消息时清掉。 */
+let justChanged = new Set();
 let selectedPaletteIndex = 0;
 let receiptDraft = [];
 let receiptFile = null;
@@ -50,6 +54,8 @@ let editingMealId = null;
 
 const $ = (selector) => document.querySelector(selector);
 const pageContent = $("#page-content");
+const agentBrief = $("#agent-brief");
+const workspace = $(".workspace");
 const chatInput = $("#chat-input");
 const palette = $("#command-palette");
 const paletteInput = $("#palette-input");
@@ -58,6 +64,13 @@ const toastNode = $("#toast");
 const { sendChat, bindRecoveryUser, getPendingWrite, statusLabel: chatStatusLabel } = createChatController({
   $, esc, getData: () => data, getCurrentPage: () => currentPage, toast, renderPage, refreshData,
   modelStatusLabel, clientOperationId, useSlash, slashCommands,
+  onTurnStart: () => { justChanged = new Set(); },
+  onTurnChanges: (before) => {
+    const { lines, keys } = describeChanges(before, data);
+    justChanged = keys;
+    if (keys.size && currentPage === "home") renderPage();
+    return lines;
+  },
 });
 
 const cookMode = createCookMode({ getUserId: () => data?.userId });
@@ -65,7 +78,7 @@ const { openPlanDay } = createPlanDialog({ cookMode, getData: () => data, esc, l
 const shoppingController = createShoppingController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const tonightController = createTonightController({cookMode, root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 const weekPlanController = createWeekPlanController({root: pageContent, getData: () => data, refreshData, getPendingWrite, renderPage, toast});
-const planReviewController = createPlanReviewController({root: pageContent, getData: () => data, refreshData, getPendingWrite, pickTonight: tonightController.pick, openPlanDay, navigate, toast});
+const planReviewController = createPlanReviewController({root: workspace, getData: () => data, refreshData, getPendingWrite, pickTonight: (name) => { navigate("overview"); return tonightController.pick(name); }, openPlanDay, navigate, toast});
 const recipeImportController = createRecipeImportController({root: pageContent, getData: () => data, refreshData, getPendingWrite, toast});
 
 const phoneController = createPhoneController({root: pageContent, getData: () => data, isActive: () => currentPage === "phone", toast});
@@ -77,17 +90,11 @@ function toast(message) {
   toast._timer = setTimeout(() => toastNode.classList.remove("show"), 2100);
 }
 
-/** 手机上助手独立占一屏；桌面布局里这个标记不起作用。 */
-function showChat(open) {
-  document.body.classList.toggle("phone-chat", open);
-  markPhoneTab();
-}
+const onPhone = () => matchMedia("(max-width:900px)").matches;
 
 function markPhoneTab() {
-  const chat = document.body.classList.contains("phone-chat") && matchMedia("(max-width:900px)").matches;
   const tabs = [...document.querySelectorAll("#phone-tabs [data-tab]")];
-  $("#page-title").textContent = chat ? "饮食助手" : (pages.find((page) => page.id === currentPage) ?? pages[0]).title;
-  const active = chat ? "chat" : tabs.some((tab) => tab.dataset.tab === currentPage) ? currentPage : "more";
+  const active = tabs.some((tab) => tab.dataset.tab === currentPage) ? currentPage : "more";
   for (const tab of tabs) {
     if (tab.dataset.tab === active) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
@@ -97,15 +104,20 @@ function markPhoneTab() {
 function renderPage() {
   const selected = pages.find((page) => page.id === currentPage) ?? pages[0];
   $("#page-title").textContent = selected.title;
-  document.title = `${selected.title} · 晚饭工作流`;
+  document.title = `${selected.title} · 晚饭助手`;
   document.querySelectorAll(".nav-item").forEach((button) => button.classList.toggle("active", button.dataset.page === currentPage));
+  document.body.classList.toggle("at-home", currentPage === "home");
   markPhoneTab();
   if (!data) {
     pageContent.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`;
     return;
   }
-  if (currentPage === "overview") {
-    pageContent.innerHTML = renderOverviewPage(data, tonightController.render(data), planReviewController.render(data));
+  agentBrief.innerHTML = renderBrief(data, planReviewController.render(data));
+  $("#chat-offline").hidden = data.agent.status !== "unconfigured";
+  if (currentPage === "home") {
+    pageContent.innerHTML = renderContextPanel(data, justChanged);
+  } else if (currentPage === "overview") {
+    pageContent.innerHTML = renderOverviewPage(data, tonightController.render(data));
   } else if (currentPage === "profile") {
     pageContent.innerHTML = renderProfilePage(data.profile, selected.description, data.householdMembers);
     pageContent.querySelector("form[data-save-form='profile']").dataset.updatedAt = data.profile?.updatedAt ?? "";
@@ -142,8 +154,9 @@ async function refreshData() {
     $("#model-label").textContent = data.agent.model;
     renderPage();
   } catch {
-    pageContent.innerHTML = `<div class="page-intro"><h1>读不到数据</h1><p>请确认程序还在运行，再点重新连接。</p></div><button class="primary-button" id="retry-button">重新连接</button>`;
-    $("#retry-button")?.addEventListener("click", refreshData);
+    const notice = `<div class="page-intro"><h1>读不到数据</h1><p>请确认程序还在运行，再点重新连接。</p></div><button class="primary-button" data-retry-load>重新连接</button>`;
+    if (currentPage === "home") { agentBrief.innerHTML = notice; pageContent.innerHTML = ""; }
+    else pageContent.innerHTML = notice;
   } finally {
     $("#refresh-button").disabled = false;
   }
@@ -151,8 +164,7 @@ async function refreshData() {
 
 function navigate(pageId) {
   if (pageId === "help") { showToastHelp(); return; }
-  currentPage = pages.some((page) => page.id === pageId) ? pageId : "overview";
-  showChat(false);
+  currentPage = pages.some((page) => page.id === pageId) ? pageId : "home";
   renderPage();
   if (currentPage === "diary") loadDiary(selectedDiaryDate ?? data?.date);
   if (currentPage === "phone") phoneController.load();
@@ -540,7 +552,8 @@ pageContent.addEventListener("change", (event) => {
   }
 });
 
-pageContent.addEventListener("click", (event) => {
+workspace.addEventListener("click", (event) => {
+  if (event.target.closest("[data-retry-load]")) refreshData();
   if (event.target.closest("#receipt-recognize")) recognizeReceipt();
   if (event.target.closest("#receipt-confirm")) confirmReceiptImport();
   const removeMemberButton = event.target.closest("[data-remove-member]");
@@ -586,10 +599,10 @@ pageContent.addEventListener("click", (event) => {
   const page = event.target.closest("[data-page]")?.dataset.page;
   const prompt = event.target.closest("[data-chat-prompt]")?.dataset.chatPrompt;
   if (page) navigate(page);
-  if (prompt) { showChat(true); chatInput.value = prompt; chatInput.focus(); }
+  if (prompt) { if (onPhone()) navigate("home"); chatInput.value = prompt; chatInput.focus(); }
 });
 
-pageContent.addEventListener("keydown", (event) => {
+workspace.addEventListener("keydown", (event) => {
   if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-plan-day]")) {
     event.preventDefault();
     openPlanDay(event.target.dataset.planDay);
@@ -603,8 +616,7 @@ $("#navigation").addEventListener("click", (event) => {
 
 $("#phone-tabs").addEventListener("click", (event) => {
   const tab = event.target.closest("[data-tab]")?.dataset.tab;
-  if (tab === "chat") showChat(true);
-  else if (tab === "more") openPalette();
+  if (tab === "more") openPalette();
   else if (tab) { navigate(tab); window.scrollTo(0, 0); }
 });
 $("#phone-button").addEventListener("click", () => navigate("phone"));
@@ -652,7 +664,7 @@ document.addEventListener("keydown", (event) => {
   const modifier = event.ctrlKey || event.metaKey;
   if (modifier && event.key.toLowerCase() === "k") { event.preventDefault(); openPalette(); return; }
   if (modifier && event.key.toLowerCase() === "j") { event.preventDefault(); chatInput.focus(); return; }
-  if (modifier && /^[1-8]$/.test(event.key)) {
+  if (modifier && /^[1-9]$/.test(event.key)) {
     event.preventDefault();
     navigate(pages[Number(event.key) - 1].id);
   }
@@ -663,7 +675,7 @@ const STALE_AFTER_MS = 10 * 60_000;
 let refreshedAt = Date.now();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible" || Date.now() - refreshedAt < STALE_AFTER_MS) return;
-  if (currentPage !== "overview" || pageContent.contains(document.activeElement)) return;
+  if (!["home", "overview"].includes(currentPage) || pageContent.contains(document.activeElement)) return;
   refreshedAt = Date.now();
   refreshData();
 });

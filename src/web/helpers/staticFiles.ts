@@ -28,6 +28,7 @@ export const staticFiles: Record<string, { file: string; type: string }> = {
   "/phoneView.js": { file: "phoneView.js", type: "text/javascript; charset=utf-8" },
   "/cookMode.js": { file: "cookMode.js", type: "text/javascript; charset=utf-8" },
   "/planReviewView.js": { file: "planReviewView.js", type: "text/javascript; charset=utf-8" },
+  "/homeView.js": { file: "homeView.js", type: "text/javascript; charset=utf-8" },
   "/tonightView.js": { file: "tonightView.js", type: "text/javascript; charset=utf-8" },
 };
 

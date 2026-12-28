@@ -138,8 +138,8 @@ describe("Agent 会话事件集成", () => {
     expect(logs).not.toContain("secret-allergen");
     expect(logs).toContain("outcome=saved=true");
     expect(statuses).toEqual([
-      { toolName: "update_user_profile", phase: "pending" },
-      { toolName: "update_user_profile", phase: "success", outcome: "saved=true" },
+      { toolName: "update_user_profile", phase: "pending", detail: "过敏：secret-allergen" },
+      { toolName: "update_user_profile", phase: "success", outcome: "saved=true", detail: "已保存" },
     ]);
   });
 });

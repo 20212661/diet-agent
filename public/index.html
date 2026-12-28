@@ -4,16 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
-    <title>晚饭工作流</title>
+    <title>晚饭助手</title>
     <link rel="stylesheet" href="/styles.css" />
     <script type="module" src="/app.js"></script>
   </head>
-  <body>
+  <body class="at-home">
     <div class="app-shell">
       <aside class="sidebar">
-        <div class="brand">晚饭工作流</div>
+        <div class="brand">晚饭助手</div>
         <nav id="navigation" aria-label="主要导航">
-          <button class="nav-item active" data-page="overview">今晚</button>
+          <button class="nav-item active" data-page="home">对话</button>
+          <div class="nav-gap"></div>
+          <button class="nav-item" data-page="overview">今晚选菜</button>
           <button class="nav-item" data-page="plan">每周计划</button>
           <button class="nav-item" data-page="inventory">食材库存</button>
           <button class="nav-item" data-page="diary">饮食记录</button>
@@ -28,7 +30,7 @@
 
       <main class="main-area">
         <header class="topbar">
-          <strong id="page-title">今晚</strong><span id="today-date"></span>
+          <strong id="page-title">对话</strong><span id="today-date"></span>
           <div class="topbar-actions"><button id="refresh-button">刷新</button><button id="phone-button">手机访问</button><button id="command-button">搜索页面</button></div>
         </header>
 
@@ -38,10 +40,13 @@
           </section>
           <aside class="assistant-column" aria-label="饮食助手">
             <div class="assistant-head"><strong>饮食助手</strong><span id="agent-status">正在连接</span><button class="text-button" id="agent-info-button">详情</button></div>
-            <div id="chat-messages" class="chat-messages">
-              <div class="welcome-message"><p>想怎么吃、想改哪天，直接说。比如：</p><div class="suggestions"><button class="text-button" data-prompt="冰箱里剩半颗白菜，不想开火，今晚吃什么？">冰箱里剩半颗白菜，不想开火</button><button class="text-button" data-prompt="今晚七点半开饭，来得及做什么？">今晚七点半开饭，来得及做什么</button><button class="text-button" data-prompt="看看这周的菜单和库存，有没有要调整的？">这周的菜单有没有要调整的</button></div></div>
+            <div id="chat-scroll" class="chat-scroll">
+              <div id="agent-brief" class="agent-brief"></div>
+              <div id="chat-messages" class="chat-messages">
+                <div class="welcome-message"><p>也可以直接说，比如：</p><div class="suggestions"><button class="text-button" data-prompt="冰箱里剩半颗白菜，不想开火，今晚吃什么？">冰箱里剩半颗白菜，不想开火</button><button class="text-button" data-prompt="今晚七点半开饭，不想出门买菜，做什么来得及？">今晚七点半开饭，不想出门买菜</button><button class="text-button" data-prompt="我妈今天来吃饭，她不吃辣，帮我看看今晚的菜要不要换。">我妈今天来，她不吃辣，今晚的菜要换吗</button></div></div>
+              </div>
             </div>
-            <div id="tool-activity" class="tool-activity" hidden></div>
+            <p id="chat-offline" class="chat-offline" hidden>还没连上大模型，现在打字它回不了；上面的按钮照常能用。<button type="button" class="text-button" data-page="agent">怎么连</button></p>
             <form id="chat-form" class="composer">
               <div id="slash-menu" class="slash-menu" hidden></div>
               <textarea id="chat-input" rows="1" placeholder="和助手说点什么" aria-label="发送消息"></textarea>
@@ -54,11 +59,11 @@
     </div>
 
     <nav id="phone-tabs" class="phone-tabs" aria-label="手机导航">
-      <button type="button" data-tab="overview">今晚</button>
+      <button type="button" data-tab="home">对话</button>
+      <button type="button" data-tab="overview">选菜</button>
       <button type="button" data-tab="plan">计划</button>
       <button type="button" data-tab="inventory">库存</button>
       <button type="button" data-tab="diary">记录</button>
-      <button type="button" data-tab="chat">助手</button>
       <button type="button" data-tab="more">更多</button>
     </nav>
 

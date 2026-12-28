@@ -1,6 +1,6 @@
 import { esc, list } from "./viewFormatters.js";
 
-/** 首页"先看这几件事"：程序检查出的问题和改法，点一下就改，可以撤销。 */
+/** 助手开场时要商量的事：程序检查出的问题和改法，点一下就改，可以撤销。 */
 export function createPlanReviewController({ root, getData, refreshData, getPendingWrite, pickTonight, openPlanDay, navigate, toast }) {
   let boundUser = null;
   /** 刚执行的一条：{ summary, undo }。 */
@@ -10,7 +10,7 @@ export function createPlanReviewController({ root, getData, refreshData, getPend
   function itemMarkup(item) {
     const main = item.link ? "data-review-open" : "data-review-apply";
     return `<li class="review-item${item.urgent ? " urgent" : ""}"><div><strong>${esc(item.finding)}</strong><span>${esc(item.suggestion)}</span></div>
-      <div class="review-actions"><button type="button" class="${item.urgent ? "primary-button" : "secondary-button"}" ${main}="${esc(item.id)}">${esc(item.button)}</button><button type="button" class="text-button" data-chat-prompt="${esc(`${item.finding}。你建议“${item.suggestion}”，还有别的办法吗？`)}">问助手</button><button type="button" class="text-button" data-review-dismiss="${esc(item.id)}">不用管</button></div></li>`;
+      <div class="review-actions"><button type="button" class="${item.urgent ? "primary-button" : "secondary-button"}" ${main}="${esc(item.id)}">${esc(item.button)}</button><button type="button" class="text-button" data-chat-prompt="${esc(`${item.finding}。你建议“${item.suggestion}”，还有别的办法吗？`)}">还有别的办法吗</button><button type="button" class="text-button" data-review-dismiss="${esc(item.id)}">不用管</button></div></li>`;
   }
 
   function render(data) {
@@ -18,7 +18,7 @@ export function createPlanReviewController({ root, getData, refreshData, getPend
     const items = list(data.review);
     const result = done ? `<div class="review-done" role="status"><span>${esc(done.summary)}</span>${done.undo ? '<button type="button" class="text-button" data-review-undo>撤销</button>' : ""}</div>` : "";
     if (!items.length && !result) return "";
-    return `<section class="review" aria-label="先看这几件事">${items.length ? "<h2>先看这几件事</h2>" : ""}${result}${items.length ? `<ul>${items.map(itemMarkup).join("")}</ul>` : ""}</section>`;
+    return `<section class="review" aria-label="要商量的事">${result}${items.length ? `<ul>${items.map(itemMarkup).join("")}</ul>` : ""}</section>`;
   }
 
   async function write(endpoint, payload) {
