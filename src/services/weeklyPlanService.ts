@@ -4,7 +4,8 @@ import { rejectedRecipeIdsForUser } from "../tasks/taskStateService.js";
 import { assessFoodSafety } from "../recipes/foodSafety.js";
 import { recipeBlockReason } from "../recipes/executionConstraints.js";
 import { mealFitsTimeLimits } from "../recipes/mealTiming.js";
-import type { IngredientItem, WeeklyDayPlan } from "../types/diet.js";
+import { todayDate } from "../store/shared.js";
+import type { IngredientItem, WeeklyDayPlan, WeeklyPlan } from "../types/diet.js";
 import { diningProfileForMatching, resolveDiningMembers } from "./household.js";
 
 /** 按 userId 查菜谱：自己的导入 + 全局库（跨用户隔离）。 */
@@ -81,6 +82,29 @@ export function replacePlanDayRecipe(
     missingIngredients: ingredientReadiness.filter((item) => item.status !== "owned").map((item) => item.ingredient),
   };
   return store.replaceWeeklyPlanDayMainRecipe(userId, weekStartDate, date, expectedUpdatedAt, patch);
+}
+
+/** 某一天能换成的菜，已过滤过敏、设备、时间和本周重复，按分数从高到低。 */
+export function replacementMatches(userId: string, plan: WeeklyPlan, day: WeeklyDayPlan): MatchRecipeResult[] {
+  const inventory = store.getIngredientInventory(userId);
+  return getSafeMatches(userId, day, plan.days, inventory.availableIngredients, inventory.shoppingList, plan.diningMembers);
+}
+
+/** 对调同一周里两天的菜。已完成、已有晚餐记录或已过去的日子不能动。 */
+export function swapPlanDays(userId: string, weekStartDate: string, dates: readonly [string, string], expectedUpdatedAt: string) {
+  const plan = store.getWeeklyPlan(userId, weekStartDate);
+  const stored = store.getStoredWeeklyPlan(userId, weekStartDate)?.days;
+  if (!plan || !stored) return { status: "not_found" as const };
+  if (plan.updatedAt !== expectedUpdatedAt) return { status: "conflict" as const, plan };
+  const [first, second] = dates.map((date) => plan.days.find((day) => day.date === date));
+  if (!first || !second || first === second) return { status: "not_found" as const };
+  const today = todayDate();
+  if ([first, second].some((day) => day.date < today || day.completed || day.hasDinnerLog || day.executionBlockedReason)) return { status: "settled" as const };
+  const byDate = new Map(stored.map((day) => [day.date, day]));
+  const move = (from: string, to: WeeklyDayPlan): WeeklyDayPlan => ({ ...byDate.get(from)!, date: to.date, dayOfWeek: to.dayOfWeek });
+  const days = stored.map((day) => day.date === first.date ? move(second.date, day) : day.date === second.date ? move(first.date, day) : day);
+  store.upsertWeeklyPlan(userId, weekStartDate, days, plan.diningMembers, days.map((day) => day.date).filter((date) => !dates.includes(date)));
+  return { status: "updated" as const, plan: store.getWeeklyPlan(userId, weekStartDate)! };
 }
 
 function getSafeMatches(

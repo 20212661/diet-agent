@@ -1,4 +1,4 @@
-import { esc, list, emptyState, panel, detailRows, pageIntro, formInput, formSelect } from "./viewFormatters.js";
+import { esc, list, emptyState, panel, pageIntro, formInput, formSelect } from "./viewFormatters.js";
 
 const storageOptions = [["", "未设置"], ["fridge", "冷藏"], ["freezer", "冷冻"], ["pantry", "储藏室"], ["room_temp", "室温"]];
 const statusOptions = [["available", "可用"], ["planned", "待采购"], ["used", "已用"], ["expired", "过期"], ["discarded", "已丢弃"]];
@@ -9,7 +9,7 @@ export function inventoryItemForm(item, updatedAt, create = false) {
 }
 
 export function inventoryItemRows(items, updatedAt, editingInventoryItemId = null) {
-  if (!items.length) return emptyState("▤", "暂无食材", "可通过上方表单单独添加食材。");
+  if (!items.length) return emptyState("暂无食材", "买了什么、缺什么，用“添加食材”记下来。");
   return `<div class="ingredient-tags inventory-item-list">${items.map((item) => editingInventoryItemId === item.id
     ? `<div class="inventory-item-edit">${inventoryItemForm(item, updatedAt)}</div>`
     : `<div class="inventory-item-row"><span class="tag${item.expiresSoon ? " warn" : ""}"><strong>${esc(item.name)}</strong>${item.amount ? ` · ${esc(item.amount)}` : ""}${item.storage ? ` · ${esc(({ fridge: "冷藏", freezer: "冷冻", pantry: "储藏室", room_temp: "室温" })[item.storage] ?? item.storage)}` : ""}${item.expiresSoon ? " · 快过期" : ""}</span>${item.status === "planned" ? `<button class="text-button" type="button" data-bought-item="${esc(item.id)}">买到了</button>` : ""}<button class="text-button" type="button" data-edit-item="${esc(item.id)}">编辑</button></div>`).join("")}</div>`;
@@ -86,7 +86,7 @@ export function inventoryEditor(inventory) {
 
 export function inventoryTags(inventory, kind) {
   const items = list(inventory?.[kind]).filter((item) => item.isAvailable === true);
-  if (!items.length) return emptyState(kind === "shoppingList" ? "＋" : "▤", kind === "shoppingList" ? "采购清单是空的" : "库存还没有食材", kind === "shoppingList" ? "需要购买的食材会显示在这里。" : "告诉饮食助手你买了什么，它会帮你入库。");
+  if (!items.length) return emptyState(kind === "shoppingList" ? "采购清单是空的" : "库存还没有食材", kind === "shoppingList" ? "需要购买的食材会显示在这里。" : "告诉饮食助手你买了什么，它会帮你入库。");
   return `<div class="ingredient-tags">${items.map((item) => `<span class="tag${item.expiresSoon ? " warn" : ""}">${esc(item.name)}${item.amount ? ` · ${esc(item.amount)}` : ""}${item.expiresSoon ? " · 快过期" : ""}</span>`).join("")}</div>`;
 }
 
@@ -98,8 +98,8 @@ export function renderInventoryPage(inventory, description, editingInventoryItem
   const expiredDiscarded = allInventoryItems.filter((item) => item.status === "expired" || item.status === "discarded" || (item.status === "available" && item.isExpired));
   const active = allInventoryItems.filter((item) => item.isAvailable === true);
 
-  const intro = pageIntro("YOUR PANTRY", "食材库存", description, `<button class="secondary-button" data-shop-focus>去采购</button><button class="primary-button" data-focus-inventory-add>＋ 添加食材</button>`);
-  const body = `<div class="grid section-grid"><div>${panel("可用", inventoryItemRows(active, inventory?.updatedAt, editingInventoryItemId), `${available.length} 项 · 快过期的食材会标记出来`)}${panel("待采购", inventoryItemRows(shopping, inventory?.updatedAt, editingInventoryItemId), `${shopping.length} 项待买`)}<details class="inventory-history"><summary>历史状态（${used.length + expiredDiscarded.length} 项）</summary>${panel("已用", inventoryItemRows(used, inventory?.updatedAt, editingInventoryItemId))}${panel("过期或丢弃", inventoryItemRows(expiredDiscarded, inventory?.updatedAt, editingInventoryItemId))}</details></div><div>${panel("添加食材", inventoryItemForm({ name: "", amount: "", status: "available" }, inventory?.updatedAt, true))}${panel("库存概况", detailRows([["可用食材", `${available.length} 项`], ["即将过期", `${available.filter((item) => item.expiresSoon).length} 项`], ["待采购", `${shopping.length} 项`], ["最后更新", esc(inventory?.updatedAt?.slice(0, 10) ?? "—")]]))}${panel("快捷告诉助手", `<p class="support-copy">例如：“我买了两颗番茄和一盒鸡蛋，放冰箱。”助手会整理食材名称、数量和储存位置。</p>`, "自然语言也能更新库存")}</div></div>`;
+  const intro = pageIntro("食材库存", description, `<button class="secondary-button" data-shop-focus>去采购</button><button class="primary-button" data-focus-inventory-add>添加食材</button>`);
+  const body = `<div class="grid section-grid"><div>${panel("可用", inventoryItemRows(active, inventory?.updatedAt, editingInventoryItemId), `${available.length} 项 · 快过期的食材会标记出来`)}${panel("待采购", inventoryItemRows(shopping, inventory?.updatedAt, editingInventoryItemId), `${shopping.length} 项待买`)}<details class="inventory-history"><summary>历史状态（${used.length + expiredDiscarded.length} 项）</summary>${panel("已用", inventoryItemRows(used, inventory?.updatedAt, editingInventoryItemId))}${panel("过期或丢弃", inventoryItemRows(expiredDiscarded, inventory?.updatedAt, editingInventoryItemId))}</details></div><div>${panel("添加食材", inventoryItemForm({ name: "", amount: "", status: "available" }, inventory?.updatedAt, true))}</div></div>`;
   const receiptPanel = receiptImportPanel(receiptDraft);
   const bulkEditor = panel("批量库存入口", inventoryEditor(inventory), "日常修改请使用上方逐项编辑；批量入口会替换清单");
   return `${intro}${body}${receiptPanel}${bulkEditor}`;

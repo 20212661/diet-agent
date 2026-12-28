@@ -74,7 +74,7 @@ function tableExists(db: Database.Database, table: string): boolean {
 }
 
 function clearDatabaseRows(db: Database.Database, userId: string): void {
-  const tables = ["user_profiles", "kitchen_profiles", "ingredient_inventory", "meal_logs", "meal_operations", "web_write_operations", "chat_operations", "weekly_plan_day_status", "cooking_feedback", "weekly_plans", "meal_plans", "user_recipes", "task_states", "household_members", "stock_uses", "phone_devices"];
+  const tables = ["user_profiles", "kitchen_profiles", "ingredient_inventory", "meal_logs", "meal_operations", "web_write_operations", "chat_operations", "weekly_plan_day_status", "cooking_feedback", "weekly_plans", "meal_plans", "user_recipes", "task_states", "household_members", "stock_uses", "phone_devices", "plan_review_dismissals"];
   const clear = db.transaction(() => {
     for (const table of [...SHOPPING_TABLES, ...tables]) {
       if (tableExists(db, table)) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId);
@@ -114,6 +114,7 @@ export function getUserDataOverview(userId: string): UserDataOverview {
       householdMembers: count("household_members"),
       stockUses: count("stock_uses"),
       phoneDevices: count("phone_devices"),
+      planReviewDismissals: count("plan_review_dismissals"),
       agentTraces: tableExists(db, "agent_traces") ? count("agent_traces") : 0,
     },
     sessionFiles: countFiles(sessionDir),

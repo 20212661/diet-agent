@@ -7,6 +7,7 @@ import {
   getBackupRetentionPolicy,
   getUserDataOverview,
 } from "../privacy/userData.js";
+import { reviewPlan, takeReviewBrief } from "../services/planReview.js";
 import { flushPendingRequestLogs } from "../utils/requestLogger.js";
 import { setActiveUserMessage } from "../utils/userTurnContext.js";
 import { structuredCompactionHandler } from "../tasks/structuredCompaction.js";
@@ -20,6 +21,13 @@ export function createDietExtension(userId: string): InlineExtension {
     pi.on("before_agent_start", (event) => {
       clearActiveMessage?.();
       clearActiveMessage = setActiveUserMessage(userId, event.prompt);
+      const brief = takeReviewBrief(userId);
+      return brief ? { message: { customType: "diet-review", content: brief, display: false } } : undefined;
+    });
+    // 打开终端就先说有什么要处理，不用等用户问
+    pi.on("session_start", (_event, ctx) => {
+      const proposals = reviewPlan(userId);
+      if (proposals.length > 0) ctx.ui.notify(["有几件事要处理：", ...proposals.map((item) => `- ${item.finding}。${item.suggestion}`), "想改哪条，直接说就行。"].join("\n"));
     });
     pi.on("agent_settled", () => {
       clearActiveMessage?.();

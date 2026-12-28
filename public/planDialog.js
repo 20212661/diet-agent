@@ -70,7 +70,7 @@ export function createPlanDialog({ cookMode, getData, esc, list, toast, getPendi
     const alternatives = openedPlanAlternatives.length
       ? `<div class="plan-alternatives">${openedPlanAlternatives.map((item) => `<div class="plan-alternative"><span><strong>${esc(item.recipe.name)}</strong><small>主动 ${Number(item.recipe.activeMinutes)} 分钟 · 总计 ${Number(item.recipe.totalMinutes)} 分钟</small></span><button type="button" class="secondary-button" data-replace-recipe="${esc(item.recipe.id)}">换成这道</button></div>`).join("")}</div>`
       : `<p class="support-copy">当前条件下没有安全且设备可用的替换菜谱。请调整设备、食材或重新生成计划。</p>`;
-    planDialog.innerHTML = `<div class="plan-dialog-head"><div><div class="eyebrow">${esc(day.date)} · 需要重新安排</div><h2>当前计划暂不可执行</h2></div><button type="button" class="dialog-close" data-close-plan-dialog aria-label="关闭">×</button></div><p class="support-copy">${esc(day.executionBlockedReason)}</p><section><h3>当前安全候选</h3>${alternatives}</section>`;
+    planDialog.innerHTML = `<div class="plan-dialog-head"><div><div class="plan-dialog-date">${esc(day.date)} · 需要重新安排</div><h2>当前计划暂不可执行</h2></div><button type="button" class="dialog-close" data-close-plan-dialog aria-label="关闭">×</button></div><p class="support-copy">${esc(day.executionBlockedReason)}</p><section><h3>当前安全候选</h3>${alternatives}</section>`;
   }
   function renderPlanDayDialog(day, main, side, alternativeData = {}) {
     const recipes = [main, side].filter(Boolean);
@@ -86,7 +86,7 @@ export function createPlanDialog({ cookMode, getData, esc, list, toast, getPendi
     const alternatives = openedPlanAlternatives.length
       ? `<div class="plan-alternatives">${openedPlanAlternatives.map((item) => `<div class="plan-alternative"><span><strong>${esc(item.recipe.name)}</strong><small>主动 ${Number(item.recipe.activeMinutes)} 分钟 · 总计 ${Number(item.recipe.totalMinutes)} 分钟</small></span><button type="button" class="secondary-button" data-replace-recipe="${esc(item.recipe.id)}">换成这道</button></div>`).join("")}</div>`
       : `<p class="support-copy">没有通过当前设备、忌口和过敏筛选的替换候选。</p>`;
-    planDialog.innerHTML = `<div class="plan-dialog-head"><div><div class="eyebrow">${esc(day.date)} · 周计划菜谱</div><h2>${esc(main.name)}${side ? ` + ${esc(side.name)}` : ""}</h2></div><button type="button" class="dialog-close" data-close-plan-dialog aria-label="关闭">×</button></div>
+    planDialog.innerHTML = `<div class="plan-dialog-head"><div><div class="plan-dialog-date">${esc(day.date)} · 周计划菜谱</div><h2>${esc(main.name)}${side ? ` + ${esc(side.name)}` : ""}</h2></div><button type="button" class="dialog-close" data-close-plan-dialog aria-label="关闭">×</button></div>
       <div class="plan-recipe-times">${recipes.map((recipe) => `<span>${esc(recipe.name)}：主动操作 ${Number(recipe.activeMinutes)} 分钟 · 总耗时 ${Number(recipe.totalMinutes)} 分钟</span>`).join("")}</div>
       <div class="dialog-actions"><button type="button" class="primary-button" data-plan-cook>一步步带我做</button></div>
       <section><h3>必需食材</h3><div class="plan-ingredient-list">${ingredientRows || `<p class="support-copy">菜谱尚未登记必需食材。</p>`}</div><div class="dialog-actions"><button type="button" class="primary-button" data-add-plan-shopping ${readiness.some((item) => item.status === "to_add_to_list") ? "" : "disabled"}>加入选中的采购项</button>${navigate ? '<button type="button" class="secondary-button" data-plan-go-shopping>去库存页采购</button>' : ""}</div></section>

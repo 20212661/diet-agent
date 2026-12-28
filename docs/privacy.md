@@ -14,6 +14,8 @@
 
 Agent 运行 trace（`agent_traces`/`agent_trace_spans` 表）只记录每轮请求的元数据：入口（web/tui/eval）、状态、耗时、首 token 延迟、尝试次数、模型与工具名称、token 用量与成本；不记录提示词、消息正文、工具参数或工具结果。trace 保留 30 天且最多 5000 条，服务启动时自动清理；`/delete-data` 会一并删除。可用 `npm run trace:report` 查看汇总。
 
+主动规划里点过"不用管"的事记在 `plan_review_dismissals` 表（食材名、日期等标识），`/delete-data` 会一并删除。
+
 开启过手机访问时，`phone_devices` 表保存已配对手机的系统名（例如 iPhone）、配对时间、最近使用时间和凭证哈希，不保存凭证原文；`/delete-data` 会一并删除，已配对的手机随即失效。
 
 ## 目录位置

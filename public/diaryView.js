@@ -7,12 +7,12 @@ export function mealEditorForm(meal = null, selectedDiaryDate = null, dataDate =
 }
 
 export function mealRows(meals, editingMealId = null, selectedDiaryDate = null, dataDate = null) {
-  if (!meals?.length) return emptyState("◷", "今天还没有饮食记录", "记录一餐后，这里会显示餐次和食物详情。", `<button class="text-button" data-chat-prompt="帮我记录我刚才吃的食物">去记录 ↗</button>`);
+  if (!meals?.length) return emptyState("今天还没有饮食记录", "记录一餐后，这里会显示餐次和食物详情。", `<button class="text-button" data-chat-prompt="帮我记录我刚才吃的食物">去记录</button>`);
   return `<div class="meal-list">${meals.map((meal) => {
     if (editingMealId === meal.id) return `<div class="meal-edit-card">${mealEditorForm(meal, selectedDiaryDate, dataDate)}</div>`;
     const foods = list(meal.foods).map((food) => `${esc(food.name)}${food.amount ? ` ${esc(food.amount)}` : ""}`).join("、");
     const cals = list(meal.foods).reduce((sum, food) => sum + (Number(food.nutrition?.calories) || 0), 0);
-    return `<div class="meal-row"><span class="meal-time">${esc(mealLabel(meal.mealType))}</span><span class="meal-bullet"></span><div class="meal-content"><strong>${foods || "餐食"}</strong><p>${esc(meal.note || "已记录")}</p></div><span class="meal-calories">${cals ? `${Math.round(cals)} kcal` : "—"}</span><span class="meal-actions"><button class="text-button" type="button" data-edit-meal="${esc(meal.id)}">编辑</button><button class="text-button" type="button" data-delete-meal="${esc(meal.id)}">移除</button></span></div>`;
+    return `<div class="meal-row"><span class="meal-time">${esc(mealLabel(meal.mealType))}</span><div class="meal-content"><strong>${foods || "餐食"}</strong><p>${esc(meal.note || "已记录")}</p></div><span class="meal-calories">${cals ? `${Math.round(cals)} kcal` : "—"}</span><span class="meal-actions"><button class="text-button" type="button" data-edit-meal="${esc(meal.id)}">编辑</button><button class="text-button" type="button" data-delete-meal="${esc(meal.id)}">移除</button></span></div>`;
   }).join("")}</div>`;
 }
 
@@ -30,7 +30,7 @@ export function renderDiaryPage(data, description, selectedDiaryDate = null, dia
   const diarySummary = selectedDiary?.summary ?? (diaryDate === data?.date ? today : null);
   const deletedMeals = selectedDiary?.deletedMeals ?? [];
 
-  const intro = pageIntro("FOOD DIARY", "饮食记录", description, `<button class="primary-button" data-toggle-meal-add>＋ 新增记录</button>`);
+  const intro = pageIntro("饮食记录", description, `<button class="primary-button" data-toggle-meal-add>新增记录</button>`);
   const dateNav = `<div class="diary-date-nav"><label class="field"><span>查看日期</span><input type="date" data-diary-date value="${esc(diaryDate)}"></label><div class="recent-dates"><span>最近有记录的日期</span>${list(selectedDiary?.recentDates).map((date) => `<button class="text-button${date === diaryDate ? " active" : ""}" type="button" data-diary-recent="${esc(date)}">${esc(date)}</button>`).join("") || `<span class="support-copy">暂无其他记录日期</span>`}</div></div>`;
   const body = `<div class="grid section-grid"><div>${panel("餐次记录", mealRows(diaryMeals, editingMealId, diaryDate, data?.date), readableDate(diaryDate))}${panel("新增饮食记录", `<details data-new-meal-details><summary>手动添加一条饮食记录</summary>${mealEditorForm(null, diaryDate, data?.date)}</details>`)}<details class="deleted-meal-history"><summary>已移除记录（可恢复）</summary>${deletedMealRows(deletedMeals)}</details></div><div>${panel("当日营养概况", detailRows([["已记录餐次", `${diaryMeals.length} 餐`], ["可追溯热量", diarySummary?.estimatedTotalCalories !== undefined ? `${Math.round(diarySummary.estimatedTotalCalories)} kcal` : "暂不可汇总"], ["数据来源", "所选日期的记录食物与份量"], ["记录日期", esc(diaryDate)]]))}${panel("数据说明", `<p class="support-copy">只有当所有记录食物都具备可追溯的热量数据时，才会展示合计。热量估算用于日常参考，不代替专业营养评估。移除的记录可在“已移除记录”中恢复。</p>`)}</div></div>`;
   return `${intro}${dateNav}${body}`;

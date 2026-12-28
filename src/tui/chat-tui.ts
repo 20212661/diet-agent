@@ -330,6 +330,7 @@ export async function startChatTUI(userId?: string) {
             update_user_profile: "更新长期饮食画像", update_ingredient_inventory: "更新食材库存",
             generate_weekly_plan: "生成一周菜单", generate_cooking_plan: "生成做饭计划",
             recommend_tonight: "推荐今晚吃什么", finish_dish: "记录做完的菜并扣库存", undo_finish_dish: "撤销做完的菜",
+            review_week_plan: "检查计划和库存", adjust_week_plan: "调整周计划",
           };
           const label = labels[status.toolName] ?? status.toolName;
           if (status.phase === "pending") {

@@ -30,8 +30,8 @@ export function activityLabel(level) {
   return ({ low: "较少活动", medium: "中等活动", high: "高活动量" })[level] ?? "尚未设置";
 }
 
-export function emptyState(icon, title, description, action = "") {
-  return `<div class="empty-state"><div class="empty-icon">${icon}</div><div><strong>${esc(title)}</strong><p>${esc(description)}</p></div>${action}</div>`;
+export function emptyState(title, description, action = "") {
+  return `<div class="empty-state"><strong>${esc(title)}</strong><p>${esc(description)}</p>${action}</div>`;
 }
 
 export function panel(title, body, subtitle = "", action = "") {
@@ -47,17 +47,9 @@ export function detailRows(rows) {
   return `<div class="detail-list">${rows.map(([label, value, wrap = false]) => `<div class="detail-line"><span class="detail-label">${esc(label)}</span><span class="detail-value${wrap ? " wrap" : ""}">${value}</span></div>`).join("")}</div>`;
 }
 
-export function pageIntro(eyebrow, title, description, action = "") {
-  return `<div class="page-intro"><div class="intro-row"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${esc(title)}</h1><p>${esc(description)}</p></div>${action}</div></div>`;
-}
-
-export function stat(label, value, sub, icon) {
-  return `<div class="stat-card"><div class="stat-top"><span>${esc(label)}</span><span class="stat-icon">${icon}</span></div><div class="stat-value">${esc(value)}</div><div class="stat-sub">${esc(sub)}</div></div>`;
-}
-
-export function greeting() {
-  const hour = new Date().getHours();
-  return hour < 11 ? "早上好" : hour < 14 ? "中午好" : hour < 18 ? "下午好" : "晚上好";
+/** 手机顶栏已经有页名，页面里的同名标题只在宽屏显示。 */
+export function pageIntro(title, description, action = "") {
+  return `<div class="page-intro titled"><div class="intro-row"><div><h1>${esc(title)}</h1><p>${esc(description)}</p></div>${action ? `<div class="intro-actions">${action}</div>` : ""}</div></div>`;
 }
 
 export function formInput(label, name, value = "", type = "text", attributes = "") {

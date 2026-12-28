@@ -31,6 +31,8 @@ import { guardPhoneRequest, handlePhoneRoutes } from "./routes/phone.js";
 import { AlarmSound } from "./alarmSound.js";
 import { KitchenTimers } from "./kitchenTimers.js";
 import { handleTimerRoutes } from "./routes/timers.js";
+import { reviewPlan } from "../services/planReview.js";
+import { handlePlanReviewRoutes } from "./routes/planReview.js";
 import { handleTonightRoutes } from "./routes/tonight.js";
 import { addDays, mondayOf } from "../utils/date.js";
 import { handleWeeklyPlanRoutes } from "./routes/weeklyPlan.js";
@@ -101,6 +103,7 @@ export function createWebServers(options: CreateWebServerOptions): WebServers {
       weeklyPlan,
       nextWeekPlan: store.getWeeklyPlan(userId, addDays(mondayOf(date), 7)),
       taste: getTasteSummary(userId),
+      review: reviewPlan(userId),
       agent: {
         model: candidates[0]?.label ?? "未配置",
         status: modelStatus,
@@ -137,6 +140,7 @@ export function createWebServers(options: CreateWebServerOptions): WebServers {
     handlePhoneRoutes,
     handleTimerRoutes,
     handleTonightRoutes,
+    handlePlanReviewRoutes,
     handleCookedRoutes,
     handleFeedbackRoutes,
     // 用户菜谱路由先于 weeklyPlan 注册：/api/recipes/mine 等需在其 /api/recipes/:id 兜底前认领

@@ -62,7 +62,7 @@ export function createWeekPlanController({ root, getData, refreshData, getPendin
     const repeated = new Set(names).size < names.length;
     const tabs = `<div class="week-tabs" role="group" aria-label="选择哪一周">${[["this", "本周"], ["next", "下周"]].map(([value, label]) => `<button type="button" class="tonight-chip" data-week-choose="${value}" aria-pressed="${week === value}">${label}</button>`).join("")}</div>`;
     const list7 = days.length ? planRows(plan) : `<p class="tonight-empty">还没有${week === "next" ? "下周" : "本周"}的菜单，点上面的按钮就能生成。</p>`;
-    return `${pageIntro("WEEKLY MENU", "每周计划", description, `<button class="secondary-button" data-chat-prompt="按我的饮食资料和现有库存，帮我调整${week === "next" ? "下周" : "这周"}的菜单。">让助手帮忙调整</button>`)}
+    return `${pageIntro("每周计划", description, `<button class="secondary-button" data-chat-prompt="按我的饮食资料和现有库存，帮我调整${week === "next" ? "下周" : "这周"}的菜单。">让助手帮忙调整</button>`)}
       <section class="tonight-panel">${tabs}${pickerMarkup(data, current)}</section>
       <div class="grid section-grid"><div>${panel(week === "next" ? "下周晚餐" : "本周晚餐", list7, days.length ? `从 ${plan.weekStartDate} 开始 · ${done}/${days.length} 天已完成 · 点某一天可以看做法或换菜` : "")}${repeated ? `<p class="support-copy">按现在的过敏忌口、设备和时间上限，能做的菜不够排满，所以有重复。</p>` : ""}</div><div>${upcoming.length ? panel("要买什么", shoppingMarkup(plan)) : ""}</div></div>`;
   }

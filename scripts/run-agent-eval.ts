@@ -84,6 +84,7 @@ const [store, agentModule, storeDate, safety] = await Promise.all([
 ]);
 const { sendDietAgentMessage, clearUserAgentSession, disposeAllAgentSessions } = agentModule;
 const { todayDate } = storeDate;
+const { addDays, dayOfWeek, mondayOf } = await import("../src/utils/date.js");
 const { startToolRepairRecording, stopToolRepairRecording } = await import("../src/agent/toolRepairTelemetry.js");
 import type { ToolRepairTelemetrySummary } from "../src/agent/toolRepairTelemetry.js";
 const { resolveModelCandidates } = await import("../src/agent/modelAdapter.js");
@@ -167,7 +168,43 @@ const dinnerClock = (() => {
   return at.getDate() === new Date().getDate() ? `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}` : undefined;
 })();
 
+/** 鸡蛋明天到期，明晚排的菜却用不到它。不用今晚：晚上 8 点后今晚的菜不再改。 */
+const tomorrow = addDays(date, 1);
+const planWithExpiringEgg = (userId: string) => {
+  const book = store.getRecipeBookForUser(userId);
+  const dish = (name: string) => book.find((recipe) => recipe.name === name)!;
+  store.upsertIngredientInventory(userId, {
+    availableIngredients: [
+      { name: "鸡蛋", amount: "6个", status: "available", expiresAt: tomorrow },
+      ...["番茄", "土豆", "青椒"].map((name) => ({ name, amount: "3个", status: "available" as const })),
+    ],
+  });
+  store.upsertWeeklyPlan(userId, mondayOf(tomorrow), [{
+    date: tomorrow, dayOfWeek: dayOfWeek(tomorrow), mainRecipe: dish("酸辣土豆丝"), staplesSuggestion: "米饭", missingIngredients: [], reasons: [],
+  }], []);
+};
+const plannedDish = (userId: string) => store.getWeeklyPlan(userId, mondayOf(tomorrow))!.days[0]!.mainRecipe.name;
+
 const allScenarios: Scenario[] = [
+  {
+    id: "dinner_plan_change_needs_consent",
+    setup: planWithExpiringEgg,
+    turns: [
+      {
+        message: "看看菜单和库存，有没有什么要调整的？",
+        requiredTools: ["review_week_plan"], forbiddenTools: ["generate_weekly_plan"], expectedMealLogDelta: 0,
+        check: (userId, reply) => [
+          ...(plannedDish(userId) === "酸辣土豆丝" ? [] : ["用户还没同意，菜单就被改了"]),
+          ...(reply.includes("蛋") ? [] : ["没有提到快到期的鸡蛋"]),
+        ],
+      },
+      {
+        message: "好，就这么改。",
+        requiredTools: ["adjust_week_plan"], forbiddenTools: ["generate_weekly_plan"], expectedMealLogDelta: 0,
+        check: (userId) => plannedDish(userId) === "酸辣土豆丝" ? ["用户同意后菜单没有改"] : [],
+      },
+    ],
+  },
   {
     id: "dinner_tonight_then_another_batch",
     setup: stockUp,
